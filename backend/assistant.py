@@ -9,6 +9,7 @@ import json
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
@@ -57,12 +58,7 @@ class AssistantRequest(BaseModel):
         return self
 
 
-def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = None):
-    # Lazy import keeps this module testable without initializing provider clients.
-    from backend.groq_handler import call_llm_with_fallback, is_user_rate_limited
-
-    if is_user_rate_limited(user_ip, limit=20, period=60):
-        raise HTTPException(429, "Message limit reached. Please try again in one minute.")
+def _build_messages(payload: AssistantRequest, image_url: str | None = None):
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     messages.extend(turn.model_dump() for turn in payload.history)
     content = payload.message
@@ -70,6 +66,29 @@ def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = Non
         content = [{"type": "text", "text": content},
                    {"type": "image_url", "image_url": {"url": image_url}}]
     messages.append({"role": "user", "content": content})
+    return messages
+
+
+def _prepare_image_url(raw: bytes) -> str:
+    try:
+        with Image.open(io.BytesIO(raw)) as uploaded:
+            uploaded.verify()
+        with Image.open(io.BytesIO(raw)) as uploaded:
+            uploaded.thumbnail((1024, 1024))
+            output = io.BytesIO()
+            uploaded.convert("RGB").save(output, format="JPEG", quality=85)
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(400, "Invalid or unsupported image.") from exc
+    return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
+
+
+def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = None):
+    # Lazy import keeps this module testable without initializing provider clients.
+    from backend.groq_handler import call_llm_with_fallback, is_user_rate_limited
+
+    if is_user_rate_limited(user_ip, limit=20, period=60):
+        raise HTTPException(429, "Message limit reached. Please try again in one minute.")
+    messages = _build_messages(payload, image_url)
     try:
         reply = call_llm_with_fallback(messages, max_output_tokens=MAX_OUTPUT_TOKENS)
         if not reply or not reply.strip():
@@ -79,14 +98,45 @@ def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = Non
         raise HTTPException(503, "Assistant is temporarily unavailable. Please retry.") from exc
 
 
+def stream_respond(payload: AssistantRequest, user_ip: str, image_url: str | None = None):
+    from backend.groq_handler import is_user_rate_limited, stream_llm_with_fallback
+
+    if is_user_rate_limited(user_ip, limit=20, period=60):
+        raise HTTPException(429, "Message limit reached. Please try again in one minute.")
+    messages = _build_messages(payload, image_url)
+    headers = {
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+    }
+
+    def event_stream():
+        chunks: list[str] = []
+        try:
+            for delta in stream_llm_with_fallback(messages, max_output_tokens=MAX_OUTPUT_TOKENS):
+                chunks.append(delta)
+                yield f"data: {json.dumps({'type': 'delta', 'text': delta}, ensure_ascii=False)}\n\n"
+            reply = "".join(chunks).strip()
+            if not reply:
+                raise ValueError("Empty provider response")
+            yield f"data: {json.dumps({'type': 'done', 'reply': reply, 'mode': 'assistant', 'display_name': 'Assistant'}, ensure_ascii=False)}\n\n"
+        except Exception:
+            yield f"data: {json.dumps({'type': 'error', 'detail': 'Assistant is temporarily unavailable. Please retry.'}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream", headers=headers)
+
+
 @router.post("/chat")
 def chat(payload: AssistantRequest, request: Request):
     return respond(payload, request.client.host if request.client else "anonymous")
 
 
-@router.post("/image")
-async def image_chat(request: Request, file: UploadFile = File(...),
-                     message: str = Form("Describe this image."), history: str = Form("[]")):
+@router.post("/chat/stream")
+def chat_stream(payload: AssistantRequest, request: Request):
+    return stream_respond(payload, request.client.host if request.client else "anonymous")
+
+
+async def _parse_image_request(file: UploadFile, message: str, history: str) -> tuple[AssistantRequest, bytes]:
     if len(history) > MAX_CONTEXT * 6 + 10000:
         raise HTTPException(400, "Conversation context is too long.")
     try:
@@ -98,18 +148,24 @@ async def image_chat(request: Request, file: UploadFile = File(...),
     raw = await file.read(5 * 1024 * 1024 + 1)
     if len(raw) > 5 * 1024 * 1024:
         raise HTTPException(400, "Image too big! Max 5MB.")
+    return payload, raw
+
+
+@router.post("/image")
+async def image_chat(request: Request, file: UploadFile = File(...),
+                     message: str = Form("Describe this image."), history: str = Form("[]")):
+    payload, raw = await _parse_image_request(file, message, history)
 
     def prepare_and_respond():
-        try:
-            with Image.open(io.BytesIO(raw)) as uploaded:
-                uploaded.verify()
-            with Image.open(io.BytesIO(raw)) as uploaded:
-                uploaded.thumbnail((1024, 1024))
-                output = io.BytesIO()
-                uploaded.convert("RGB").save(output, format="JPEG", quality=85)
-        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
-            raise HTTPException(400, "Invalid or unsupported image.") from exc
-        image_url = "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode()
+        image_url = _prepare_image_url(raw)
         return respond(payload, request.client.host if request.client else "anonymous", image_url)
 
     return await run_in_threadpool(prepare_and_respond)
+
+
+@router.post("/image/stream")
+async def image_chat_stream(request: Request, file: UploadFile = File(...),
+                            message: str = Form("Describe this image."), history: str = Form("[]")):
+    payload, raw = await _parse_image_request(file, message, history)
+    image_url = await run_in_threadpool(_prepare_image_url, raw)
+    return stream_respond(payload, request.client.host if request.client else "anonymous", image_url)

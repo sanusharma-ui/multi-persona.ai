@@ -1,5 +1,6 @@
 import sys
 import os
+import json
 import traceback
 import hashlib
 import tempfile
@@ -8,7 +9,7 @@ from fastapi import FastAPI, HTTPException, File, Form, UploadFile, Request
 from starlette.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from typing import Optional, List, Dict
 from pathlib import Path
@@ -261,5 +262,122 @@ async def chat_image(
     finally:
         if file_path.exists():
             file_path.unlink()
+
+
+SSE_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+}
+
+
+def _sse_line(payload: dict) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+@app.post("/chat/stream")
+def chat_stream(payload: ChatRequest, mode: str = "default", reset: bool = False, req: Request = None):
+    mode = characters.resolve(mode)
+    if not payload.message.strip():
+        raise HTTPException(status_code=400, detail="Empty message!")
+    if len(payload.message) > MAX_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Message too long! Max {MAX_CHARS} characters allowed.",
+        )
+
+    user_id = get_chat_user_id(req)
+    user_ip = get_user_ip(req)
+    display_name = characters.persona(mode)["name"]
+
+    if reset:
+        logger.info(f"Resetting memory for persona={mode}, user_id={user_id}")
+        mem = {"user": {"name": None, "interests": [], "notes": {}}, "conversations": []}
+        save_persona_memory(mode, mem, user_id=user_id)
+
+    def event_stream():
+        from backend.groq_handler import generate_response_stream
+
+        try:
+            for event in generate_response_stream(
+                user_message=payload.message,
+                persona_key=mode,
+                language=payload.language,
+                user_ip=user_ip,
+                user_id=user_id,
+            ):
+                if event.get("type") == "done":
+                    event = {**event, "mode": mode, "display_name": display_name, "user_id": user_id}
+                yield _sse_line(event)
+        except Exception:
+            traceback.print_exc()
+            yield _sse_line({"type": "error", "detail": "Could not generate a response. Please retry."})
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+@app.post("/chat/image/stream")
+async def chat_image_stream(
+    file: UploadFile = File(...),
+    message: Optional[str] = Form(None),
+    language: str = Form("en"),
+    mode: str = "default",
+    req: Request = None,
+):
+    allowed = ["image/jpeg", "image/png", "image/gif", "image/webp"]
+    if file.content_type not in allowed:
+        raise HTTPException(status_code=400, detail="Only JPEG, PNG, GIF, WebP allowed!")
+
+    user_id = get_chat_user_id(req)
+    if req:
+        message = message if message is not None else req.query_params.get("message")
+        language = req.query_params.get("language", language)
+    user_text = message.strip() if message and message.strip() else "Describe this image."
+    if len(user_text) > MAX_CHARS:
+        raise HTTPException(status_code=400, detail=f"Message too long! Max {MAX_CHARS} characters allowed.")
+    mode = characters.resolve(mode)
+    content = await file.read(5 * 1024 * 1024 + 1)
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image too big! Max 5MB.")
+
+    try:
+        with Image.open(io.BytesIO(content)) as uploaded:
+            if uploaded.format not in {"JPEG", "PNG", "GIF", "WEBP"}:
+                raise ValueError("Unsupported image format")
+            uploaded.verify()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=400, detail="This image is invalid or unsupported. Choose another image.") from exc
+
+    ext = mimetypes.guess_extension(file.content_type) or ".jpg"
+    file_path = UPLOAD_DIR / f"{uuid.uuid4()}{ext}"
+    with open(file_path, "wb") as f:
+        f.write(content)
+
+    user_ip = get_user_ip(req)
+    display_name = characters.persona(mode)["name"]
+
+    def event_stream():
+        from backend.groq_handler import generate_response_stream
+
+        try:
+            for event in generate_response_stream(
+                user_message=user_text,
+                persona_key=mode,
+                language=language,
+                image_path=str(file_path),
+                user_ip=user_ip,
+                user_id=user_id,
+            ):
+                if event.get("type") == "done":
+                    event = {**event, "mode": mode, "display_name": display_name, "user_id": user_id}
+                yield _sse_line(event)
+        except Exception:
+            traceback.print_exc()
+            yield _sse_line({"type": "error", "detail": "Could not process the image. Please retry."})
+        finally:
+            if file_path.exists():
+                file_path.unlink()
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
 
 # Uploaded images are temporary inputs, never publicly served.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { newId } from "./useConversations";
 import { revealResponse } from "../lib/revealResponse";
+import { readSseStream } from "../lib/sseStream";
 import { getAccessToken, supabase } from "../lib/auth";
 import { assistantContext } from "../lib/assistantContext";
 
@@ -61,33 +62,55 @@ export default function useChatRequests({ history, backendUrl, userId, language 
             body.append("message", text);
             body.append("language", language);
             if (isAssistant) body.append("history", JSON.stringify(transcript));
-            path = isAssistant ? "/assistant/image" : "/chat/image?mode=" + encodeURIComponent(reply.persona);
+            path = isAssistant ? "/assistant/image/stream" : "/chat/image/stream?mode=" + encodeURIComponent(reply.persona);
           } else {
             headers["Content-Type"] = "application/json";
             body = JSON.stringify({ message: text, language, ...(isAssistant ? { history: transcript } : {}) });
-            path = isAssistant ? "/assistant/chat" : "/chat?mode=" + encodeURIComponent(reply.persona);
+            path = isAssistant ? "/assistant/chat/stream" : "/chat/stream?mode=" + encodeURIComponent(reply.persona);
           }
+          headers["Accept"] = "text/event-stream, application/json";
           const response = await fetch(backendUrl + path, { method: "POST", headers, body, signal: memberController.signal });
-          const data = await response.json().catch(() => ({}));
-          clearTimeout(timer);
           if (activeRequest.current !== controller) return;
           if (response.status === 401) {
+            clearTimeout(timer);
             // A revoked session must return to login, including sessions in other tabs.
             await supabase.auth.signOut({ scope: "local" });
             throw new Error("Your session has expired. Please sign in again.");
           }
-          if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed (" + response.status + "). Please retry.");
-          if (!data.reply) throw new Error("No response received. Please retry.");
-          if (activeRequest.current !== controller) return;
-          if (!isAssistant) await revealResponse(String(data.reply), memberController.signal, (content) => {
-            if (activeRequest.current !== controller) return;
-            history.setMessages((prev) => prev.map((m) => m.id === reply.id
-              ? { ...m, pending: false, isTyping: true, failed: false, content } : m), { persist: false });
-          });
+          if (!response.ok) {
+            clearTimeout(timer);
+            const errData = await response.json().catch(() => ({}));
+            throw new Error(typeof errData.detail === "string" ? errData.detail : "Request failed (" + response.status + "). Please retry.");
+          }
+
+          const contentType = response.headers.get("content-type") || "";
+          let finalContent = "";
+          if (contentType.includes("text/event-stream")) {
+            finalContent = await readSseStream(response, {
+              signal: memberController.signal,
+              onDelta: (_delta, accumulated) => {
+                if (activeRequest.current !== controller) return;
+                history.setMessages((prev) => prev.map((m) => m.id === reply.id
+                  ? { ...m, pending: false, isTyping: true, failed: false, content: accumulated } : m), { persist: false });
+              },
+            });
+            clearTimeout(timer);
+          } else {
+            const data = await response.json().catch(() => ({}));
+            clearTimeout(timer);
+            if (!data.reply) throw new Error("No response received. Please retry.");
+            finalContent = String(data.reply);
+            if (!isAssistant) await revealResponse(finalContent, memberController.signal, (content) => {
+              if (activeRequest.current !== controller) return;
+              history.setMessages((prev) => prev.map((m) => m.id === reply.id
+                ? { ...m, pending: false, isTyping: true, failed: false, content } : m), { persist: false });
+            });
+          }
+
           if (activeRequest.current !== controller) return;
           if (memberController.signal.aborted) throw new DOMException("Response timed out", "AbortError");
           history.setMessages((prev) => prev.map((m) => m.id === reply.id
-            ? { ...m, pending: false, isTyping: false, failed: false, content: String(data.reply) } : m));
+            ? { ...m, pending: false, isTyping: false, failed: false, content: finalContent } : m));
         } catch (error) {
           if (activeRequest.current !== controller) return;
           const content = error.name === "AbortError"

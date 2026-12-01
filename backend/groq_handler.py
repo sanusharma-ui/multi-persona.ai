@@ -6,7 +6,7 @@ import logging
 import hashlib
 import time
 import random
-from typing import List, Dict, Any, Optional, Tuple
+from typing import List, Dict, Any, Optional, Tuple, Iterator
 
 from dotenv import load_dotenv
 from groq import Groq
@@ -786,6 +786,168 @@ def call_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: in
 
     raise RuntimeError("All text providers failed.")
 
+
+# --------------------
+# Streaming LLM calls
+# --------------------
+def stream_gemini_call(
+    messages: List[Dict[str, Any]],
+    model: str = GEMINI_TEXT_MODEL,
+    max_output_tokens: int = 3500,
+) -> Iterator[str]:
+    if gemini_client is None:
+        raise RuntimeError("Gemini client is not available.")
+
+    prompt = extract_text_from_messages(messages)
+    for chunk in gemini_client.models.generate_content_stream(
+        model=model,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.7,
+            top_p=0.9,
+            max_output_tokens=max_output_tokens,
+        ),
+    ):
+        text = getattr(chunk, "text", None)
+        if text:
+            yield text
+
+
+def stream_gemini_image_call(
+    messages: List[Dict[str, Any]],
+    model: str = GEMINI_IMAGE_MODEL,
+    max_output_tokens: int = 3500,
+) -> Iterator[str]:
+    if gemini_client is None:
+        raise RuntimeError("Gemini client is not available.")
+
+    prompt = extract_text_from_messages(messages)
+    image_bytes, mime_type = extract_first_image_from_messages(messages)
+    if not image_bytes or not mime_type:
+        raise ValueError("No valid image found for Gemini image call.")
+
+    for chunk in gemini_client.models.generate_content_stream(
+        model=model,
+        contents=[
+            prompt,
+            types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+        ],
+        config=types.GenerateContentConfig(
+            temperature=0.6,
+            top_p=0.9,
+            max_output_tokens=max_output_tokens,
+        ),
+    ):
+        text = getattr(chunk, "text", None)
+        if text:
+            yield text
+
+
+def _iter_groq_stream(
+    client: Groq,
+    messages: List[Dict[str, Any]],
+    model: str,
+    temperature: float,
+    max_output_tokens: int,
+) -> Iterator[str]:
+    stream = client.chat.completions.create(
+        model=model,
+        messages=messages,
+        temperature=temperature,
+        max_tokens=max_output_tokens,
+        top_p=0.9,
+        stream=True,
+    )
+    for chunk in stream:
+        choices = getattr(chunk, "choices", None)
+        if not choices:
+            continue
+        delta = getattr(choices[0], "delta", None)
+        content = getattr(delta, "content", None) if delta is not None else None
+        if content:
+            yield content
+
+
+def stream_groq_call(
+    client: Groq,
+    messages: List[Dict[str, Any]],
+    model: str,
+    max_output_tokens: int = 3500,
+) -> Iterator[str]:
+    yield from _iter_groq_stream(client, messages, model, 0.7, max_output_tokens)
+
+
+def stream_groq_image_call(
+    client: Groq,
+    messages: List[Dict[str, Any]],
+    model: str = GROQ_IMAGE_FALLBACK_MODEL,
+    max_output_tokens: int = 3500,
+) -> Iterator[str]:
+    yield from _iter_groq_stream(client, messages, model, 0.6, max_output_tokens)
+
+
+def _try_stream_provider(stream_fn) -> Iterator[str]:
+    emitted = False
+    for delta in stream_fn():
+        if delta:
+            emitted = True
+            yield delta
+    if not emitted:
+        raise ValueError("Received empty stream from provider.")
+
+
+def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: int = 3500) -> Iterator[str]:
+    """Stream tokens from the first available provider, falling back before any token is emitted."""
+    options = {"max_output_tokens": max_output_tokens} if max_output_tokens != 3500 else {}
+    is_image_request = has_image_message(messages)
+
+    if is_image_request:
+        providers = [
+            ("Gemini image", lambda: stream_gemini_image_call(messages, GEMINI_IMAGE_MODEL, **options)),
+            ("Groq image", lambda: stream_groq_image_call(groq_client, messages, GROQ_IMAGE_FALLBACK_MODEL, **options)),
+        ]
+        for label, fn in providers:
+            emitted = False
+            try:
+                for delta in _try_stream_provider(fn):
+                    emitted = True
+                    yield delta
+                return
+            except Exception as err:
+                if emitted:
+                    raise
+                logger.warning("%s stream failed before output: %s", label, err)
+        raise RuntimeError("All image providers failed.")
+
+    for model in MODEL_PRIORITY:
+        emitted = False
+        try:
+            logger.info("Streaming text request. Trying Groq model: %s", model)
+            for delta in _try_stream_provider(lambda m=model: stream_groq_call(groq_client, messages, m, **options)):
+                emitted = True
+                yield delta
+            return
+        except Exception as groq_error:
+            if emitted:
+                raise
+            logger.error("Groq text stream failed: %s | Error: %s", model, groq_error)
+            if "429" in str(groq_error):
+                time.sleep(3 + random.uniform(0, 1))
+
+    emitted = False
+    try:
+        logger.warning("All Groq text streams failed. Falling back to Gemini text model: %s", GEMINI_TEXT_MODEL)
+        for delta in _try_stream_provider(lambda: stream_gemini_call(messages, GEMINI_TEXT_MODEL, **options)):
+            emitted = True
+            yield delta
+        return
+    except Exception as gemini_text_error:
+        if emitted:
+            raise
+        logger.error("Gemini text stream fallback failed: %s", gemini_text_error)
+
+    raise RuntimeError("All text providers failed.")
+
 # --------------------
 # Rate-limited wrapper
 # --------------------
@@ -798,6 +960,175 @@ def rate_limited_generate(user_ip: str, **kwargs) -> str:
 # --------------------
 # Core response generation
 # --------------------
+def _prepare_generation(
+    user_message: str,
+    persona_key: str = "default",
+    language: str = "en",
+    image_path: Optional[str] = None,
+    user_ip: str = "anonymous",
+    user_id: str = "anonymous",
+) -> Tuple[str, Any]:
+    clean_user_message = (user_message or "").strip()
+    has_image = bool(image_path and os.path.exists(image_path))
+
+    if not clean_user_message and not has_image:
+        return "direct", "It seems your message is empty. Please provide some input to continue."
+
+    persona_key = characters.resolve(persona_key)
+
+    if is_user_rate_limited(user_ip, limit=20, period=60):
+        return "direct", "Please slow down a bit. You've reached the message limit for the moment. Try again in one minute."
+
+    # Run text safety checks only on actual text.
+    if clean_user_message:
+        if fast_harm_check(clean_user_message):
+            return "direct", CRISIS_RESPONSES.get(
+                "harm",
+                "This topic is sensitive. Let's switch to something supportive.",
+            )
+
+        is_harmful, harm_category = detect_harm_category(clean_user_message)
+
+        if is_harmful:
+            if detect_suicide_emergency(clean_user_message):
+                return "direct", CRISIS_RESPONSES.get(
+                    "suicide_emergency",
+                    CRISIS_RESPONSES["suicide"],
+                )
+
+            return "direct", CRISIS_RESPONSES.get(
+                harm_category or "harm",
+                CRISIS_RESPONSES.get("harm", "Let's switch topics."),
+            )
+
+    mem = load_persona_memory(persona_key, user_id=user_id)
+
+    if clean_user_message and contains_jailbreak_or_ooc(clean_user_message):
+        return "direct", DEFLECTION_RESPONSES.get(
+            persona_key,
+            "Let's keep things on track and continue normally.",
+        )
+
+    if clean_user_message and is_abusive(clean_user_message):
+        return "direct", "Please maintain respectful language. I'm here for positive and engaging conversations."
+
+    knowledge_result: Dict[str, Any] = {
+        "found": False,
+        "context": "",
+        "kb_sig": "no-knowledge",
+        "source": None,
+        "reason": "not-requested",
+    }
+
+    lore_result = characters.retrieve(clean_user_message, persona_key, mem.get("conversations", [])[-10:])
+
+    # Fictional canon must not be sourced from real-world web knowledge.
+    if not lore_result.requested and _is_aisha_mode(persona_key) and not has_image and should_fetch_knowledge(clean_user_message, persona_key):
+        try:
+            knowledge_result = fetch_knowledge_context(clean_user_message)
+        except Exception as e:
+            logger.warning("Knowledge retrieval failed: %s", e)
+            knowledge_result = {
+                "found": False,
+                "context": "",
+                "kb_sig": "knowledge-error",
+                "source": None,
+                "reason": str(e),
+            }
+
+    image_signature = make_image_signature(image_path)
+    mood = detect_mood(clean_user_message) if clean_user_message else "neutral"
+
+    messages, _ = build_messages(
+        user_message=clean_user_message,
+        persona_key=persona_key,
+        language=language,
+        image_path=image_path,
+        user_id=user_id,
+        knowledge_context=knowledge_result.get("context") if knowledge_result.get("found") else None,
+        knowledge_meta=knowledge_result,
+        lore_result=lore_result,
+    )
+
+    emotion_signature = "no-emotion"
+    if persona_key in EMOTION_AWARE_PERSONAS:
+        try:
+            emotion_signature = emotion_engine.get_cache_signature(persona_key, user_id)
+        except Exception as e:
+            logger.warning("Emotion cache signature failed: %s", e)
+
+    cache_key = make_cache_key(
+        user_message=clean_user_message,
+        persona_key=persona_key,
+        user_id=user_id,
+        mem=mem,
+        knowledge_signature=knowledge_result.get("kb_sig", "no-knowledge"),
+        image_signature=image_signature,
+        emotion_signature=emotion_signature,
+        prompt_signature=hashlib.sha256(json.dumps(
+            {"language": language, "system": [m["content"] for m in messages if m["role"] == "system"]},
+            ensure_ascii=False, sort_keys=True,
+        ).encode("utf-8")).hexdigest(),
+    )
+
+    cached = get_cached_response(cache_key)
+    if cached:
+        return "direct", cached
+
+    if os.getenv("HIGH_TRAFFIC", "false").lower() == "true":
+        time.sleep(0.1)
+
+    return "generate", {
+        "clean_user_message": clean_user_message,
+        "has_image": has_image,
+        "persona_key": persona_key,
+        "user_id": user_id,
+        "mem": mem,
+        "mood": mood,
+        "messages": messages,
+        "cache_key": cache_key,
+    }
+
+
+def _finalize_generation(raw_response: str, ctx: Dict[str, Any]) -> str:
+    try:
+        if detect_dependency(raw_response):
+            raw_response = CRISIS_RESPONSES.get(
+                "dependency",
+                "I'm here to chat, but it's important to keep balance with real-life connections too.",
+            )
+    except Exception as e:
+        logger.warning("Dependency detection failed: %s", e)
+
+    persona_key = ctx["persona_key"]
+    reply = polish_reply(raw_response, persona_key, ctx["mood"])
+
+    clean_user_message = ctx["clean_user_message"]
+    lowered = clean_user_message.lower()
+    ttl = 3600 if any(g in lowered for g in ["hi", "hello", "hey"]) and not ctx["has_image"] else 600
+    set_cached_response(ctx["cache_key"], reply, ttl=ttl)
+
+    mem = ctx["mem"]
+    mem["conversations"].append(
+        {
+            "role": "user",
+            "msg": clean_user_message[:500] if clean_user_message else "[Image uploaded]",
+        }
+    )
+    mem["conversations"].append(
+        {
+            "role": "assistant",
+            "msg": reply[:500],
+        }
+    )
+
+    if len(mem["conversations"]) > 120:
+        mem["conversations"] = mem["conversations"][-120:]
+
+    save_persona_memory(persona_key, mem, user_id=ctx["user_id"])
+    return reply
+
+
 def generate_response_impl(
     user_message: str,
     persona_key: str = "default",
@@ -807,162 +1138,80 @@ def generate_response_impl(
     user_id: str = "anonymous",
 ) -> str:
     try:
-        clean_user_message = (user_message or "").strip()
-        has_image = bool(image_path and os.path.exists(image_path))
-
-        if not clean_user_message and not has_image:
-            return "It seems your message is empty. Please provide some input to continue."
-
-        persona_key = characters.resolve(persona_key)
-
-        if is_user_rate_limited(user_ip, limit=20, period=60):
-            return "Please slow down a bit. You've reached the message limit for the moment. Try again in one minute."
-
-        # Run text safety checks only on actual text.
-        if clean_user_message:
-            if fast_harm_check(clean_user_message):
-                return CRISIS_RESPONSES.get(
-                    "harm",
-                    "This topic is sensitive. Let's switch to something supportive.",
-                )
-
-            is_harmful, harm_category = detect_harm_category(clean_user_message)
-
-            if is_harmful:
-                if detect_suicide_emergency(clean_user_message):
-                    return CRISIS_RESPONSES.get(
-                        "suicide_emergency",
-                        CRISIS_RESPONSES["suicide"],
-                    )
-
-                return CRISIS_RESPONSES.get(
-                    harm_category or "harm",
-                    CRISIS_RESPONSES.get("harm", "Let's switch topics."),
-                )
-
-        mem = load_persona_memory(persona_key, user_id=user_id)
-
-        if clean_user_message and contains_jailbreak_or_ooc(clean_user_message):
-            return DEFLECTION_RESPONSES.get(
-                persona_key,
-                "Let's keep things on track and continue normally.",
-            )
-
-        if clean_user_message and is_abusive(clean_user_message):
-            return "Please maintain respectful language. I'm here for positive and engaging conversations."
-
-        knowledge_result: Dict[str, Any] = {
-            "found": False,
-            "context": "",
-            "kb_sig": "no-knowledge",
-            "source": None,
-            "reason": "not-requested",
-        }
-
-        lore_result = characters.retrieve(clean_user_message, persona_key, mem.get("conversations", [])[-10:])
-
-        # Fictional canon must not be sourced from real-world web knowledge.
-        if not lore_result.requested and _is_aisha_mode(persona_key) and not has_image and should_fetch_knowledge(clean_user_message, persona_key):
-            try:
-                knowledge_result = fetch_knowledge_context(clean_user_message)
-            except Exception as e:
-                logger.warning("Knowledge retrieval failed: %s", e)
-                knowledge_result = {
-                    "found": False,
-                    "context": "",
-                    "kb_sig": "knowledge-error",
-                    "source": None,
-                    "reason": str(e),
-                }
-
-        image_signature = make_image_signature(image_path)
-
-        mood = detect_mood(clean_user_message) if clean_user_message else "neutral"
-
-        messages, _ = build_messages(
-            user_message=clean_user_message,
+        kind, payload = _prepare_generation(
+            user_message=user_message,
             persona_key=persona_key,
             language=language,
             image_path=image_path,
+            user_ip=user_ip,
             user_id=user_id,
-            knowledge_context=knowledge_result.get("context") if knowledge_result.get("found") else None,
-            knowledge_meta=knowledge_result,
-            lore_result=lore_result,
         )
-
-        emotion_signature = "no-emotion"
-        if persona_key in EMOTION_AWARE_PERSONAS:
-            try:
-                emotion_signature = emotion_engine.get_cache_signature(persona_key, user_id)
-            except Exception as e:
-                logger.warning("Emotion cache signature failed: %s", e)
-
-        cache_key = make_cache_key(
-            user_message=clean_user_message,
-            persona_key=persona_key,
-            user_id=user_id,
-            mem=mem,
-            knowledge_signature=knowledge_result.get("kb_sig", "no-knowledge"),
-            image_signature=image_signature,
-            emotion_signature=emotion_signature,
-            prompt_signature=hashlib.sha256(json.dumps(
-                {"language": language, "system": [m["content"] for m in messages if m["role"] == "system"]},
-                ensure_ascii=False, sort_keys=True,
-            ).encode("utf-8")).hexdigest(),
-        )
-
-        cached = get_cached_response(cache_key)
-        if cached:
-            return cached
-
-        if os.getenv("HIGH_TRAFFIC", "false").lower() == "true":
-            time.sleep(0.1)
+        if kind == "direct":
+            return payload
 
         try:
-            raw_response = call_llm_with_fallback(messages)
+            raw_response = call_llm_with_fallback(payload["messages"])
         except Exception as e:
             logger.error("All LLM providers failed: %s", e)
             return "Models are currently busy. Please try again in a few seconds."
 
-        try:
-            if detect_dependency(raw_response):
-                raw_response = CRISIS_RESPONSES.get(
-                    "dependency",
-                    "I'm here to chat, but it's important to keep balance with real-life connections too.",
-                )
-        except Exception as e:
-            logger.warning("Dependency detection failed: %s", e)
-
-        reply = polish_reply(raw_response, persona_key, mood)
-
-        lowered = clean_user_message.lower()
-        ttl = 3600 if any(g in lowered for g in ["hi", "hello", "hey"]) and not has_image else 600
-        set_cached_response(cache_key, reply, ttl=ttl)
-
-        mem["conversations"].append(
-            {
-                "role": "user",
-                "msg": clean_user_message[:500] if clean_user_message else "[Image uploaded]",
-            }
-        )
-
-        mem["conversations"].append(
-            {
-                "role": "assistant",
-                "msg": reply[:500],
-            }
-        )
-
-        if len(mem["conversations"]) > 120:
-            mem["conversations"] = mem["conversations"][-120:]
-
-        save_persona_memory(persona_key, mem, user_id=user_id)
-
-        return reply
+        return _finalize_generation(raw_response, payload)
 
     except Exception as e:
         logger.error("Unexpected error in response generation: %s", e)
         return "An unexpected server error occurred. Please try again."
+
+
+def generate_response_stream(
+    user_message: str,
+    persona_key: str = "default",
+    language: str = "en",
+    image_path: Optional[str] = None,
+    user_ip: str = "anonymous",
+    user_id: str = "anonymous",
+) -> Iterator[Dict[str, Any]]:
+    try:
+        kind, payload = _prepare_generation(
+            user_message=user_message,
+            persona_key=persona_key,
+            language=language,
+            image_path=image_path,
+            user_ip=user_ip,
+            user_id=user_id,
+        )
+        if kind == "direct":
+            yield {"type": "delta", "text": payload}
+            yield {"type": "done", "reply": payload}
+            return
+
+        chunks: List[str] = []
+        try:
+            for delta in stream_llm_with_fallback(payload["messages"]):
+                chunks.append(delta)
+                yield {"type": "delta", "text": delta}
+        except Exception as e:
+            logger.error("All LLM stream providers failed: %s", e)
+            if not chunks:
+                msg = "Models are currently busy. Please try again in a few seconds."
+                yield {"type": "delta", "text": msg}
+                yield {"type": "done", "reply": msg}
+                return
+            yield {"type": "error", "detail": "Stream interrupted. Please retry."}
+            return
+
+        raw_response = "".join(chunks).strip()
+        if not raw_response:
+            msg = "Models are currently busy. Please try again in a few seconds."
+            yield {"type": "delta", "text": msg}
+            yield {"type": "done", "reply": msg}
+            return
+
+        reply = _finalize_generation(raw_response, payload)
+        yield {"type": "done", "reply": reply}
+
+    except Exception as e:
+        logger.error("Unexpected error in streaming response generation: %s", e)
+        yield {"type": "error", "detail": "An unexpected server error occurred. Please try again."}
 
 
 # --------------------
