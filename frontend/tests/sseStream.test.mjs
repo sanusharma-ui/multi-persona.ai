@@ -45,6 +45,22 @@ test("readSseStream throws on error event", async () => {
   await assert.rejects(() => readSseStream(response), /Provider busy/);
 });
 
+test("readSseStream forwards tool status events without polluting reply", async () => {
+  const tools = [];
+  const response = makeSseResponse([
+    'data: {"type":"tool","name":"web_search","status":"running"}\n\n',
+    'data: {"type":"delta","text":"Answer"}\n\n',
+    'data: {"type":"done","reply":"Answer"}\n\n',
+  ]);
+
+  const reply = await readSseStream(response, {
+    onTool: (event) => tools.push(event),
+  });
+
+  assert.equal(reply, "Answer");
+  assert.deepEqual(tools, [{ type: "tool", name: "web_search", status: "running" }]);
+});
+
 test("readSseStream respects AbortSignal", async () => {
   const controller = new AbortController();
   controller.abort();

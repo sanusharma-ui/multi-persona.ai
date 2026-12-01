@@ -86,8 +86,20 @@ export default function useChatRequests({ history, backendUrl, userId, language 
           const contentType = response.headers.get("content-type") || "";
           let finalContent = "";
           if (contentType.includes("text/event-stream")) {
+            const toolLabels = {
+              web_search: "Searching the web…",
+              fetch_webpage: "Reading webpage…",
+              calculate: "Calculating…",
+              get_current_datetime: "Checking date & time…",
+            };
             finalContent = await readSseStream(response, {
               signal: memberController.signal,
+              onTool: (event) => {
+                if (activeRequest.current !== controller) return;
+                const label = toolLabels[event.name] || `Using ${event.name || "tool"}…`;
+                history.setMessages((prev) => prev.map((m) => m.id === reply.id && m.pending
+                  ? { ...m, content: label } : m), { persist: false });
+              },
               onDelta: (_delta, accumulated) => {
                 if (activeRequest.current !== controller) return;
                 history.setMessages((prev) => prev.map((m) => m.id === reply.id

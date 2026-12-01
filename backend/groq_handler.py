@@ -21,6 +21,7 @@ from backend.personas import PERSONAS, EMOTION_AWARE_PERSONAS
 from backend.character_service import characters, LoreResult
 from backend.identity import normalize_user_id
 from backend.knowledge_fetcher import fetch_knowledge_context, should_fetch_knowledge
+from backend.tools import TOOL_DEFINITIONS, execute_tool
 from .safety_engine import (
     detect_mood,
     fast_harm_check,
@@ -947,6 +948,160 @@ def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: 
         logger.error("Gemini text stream fallback failed: %s", gemini_text_error)
 
     raise RuntimeError("All text providers failed.")
+
+
+# --------------------
+# Tool-calling LLM loops
+# --------------------
+def call_llm_with_tools(
+    messages: List[Dict[str, Any]],
+    max_output_tokens: int = 3500,
+    max_rounds: int = 4,
+) -> str:
+    if has_image_message(messages):
+        return call_llm_with_fallback(messages, max_output_tokens=max_output_tokens)
+
+    working = list(messages)
+    for _ in range(max_rounds):
+        response_msg = None
+        for model in MODEL_PRIORITY:
+            try:
+                completion = groq_client.chat.completions.create(
+                    model=model,
+                    messages=working,
+                    tools=TOOL_DEFINITIONS,
+                    tool_choice="auto",
+                    temperature=0.7,
+                    max_tokens=max_output_tokens,
+                    top_p=0.9,
+                )
+                response_msg = completion.choices[0].message
+                break
+            except Exception as err:
+                logger.warning("Groq tool call failed on %s: %s", model, err)
+                continue
+
+        if response_msg is None:
+            break
+
+        tool_calls = getattr(response_msg, "tool_calls", None) or []
+        if tool_calls:
+            working.append({
+                "role": "assistant",
+                "content": getattr(response_msg, "content", None) or "",
+                "tool_calls": [
+                    {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+                    }
+                    for tc in tool_calls
+                ],
+            })
+            for tc in tool_calls:
+                result = execute_tool(tc.function.name, tc.function.arguments)
+                working.append({"role": "tool", "tool_call_id": tc.id, "content": result})
+            continue
+
+        content = getattr(response_msg, "content", None)
+        if content and content.strip():
+            return content.strip()
+        break
+
+    return call_llm_with_fallback(working, max_output_tokens=max_output_tokens)
+
+
+def stream_llm_with_tools(
+    messages: List[Dict[str, Any]],
+    max_output_tokens: int = 3500,
+    max_rounds: int = 4,
+) -> Iterator[Dict[str, Any]]:
+    if has_image_message(messages):
+        for delta in stream_llm_with_fallback(messages, max_output_tokens=max_output_tokens):
+            yield {"type": "delta", "text": delta}
+        return
+
+    working = list(messages)
+    for _ in range(max_rounds):
+        emitted_text = False
+        tool_calls_acc: Dict[int, Dict[str, str]] = {}
+        stream_succeeded = False
+
+        for model in MODEL_PRIORITY:
+            emitted_text = False
+            tool_calls_acc = {}
+            try:
+                stream = groq_client.chat.completions.create(
+                    model=model,
+                    messages=working,
+                    tools=TOOL_DEFINITIONS,
+                    tool_choice="auto",
+                    temperature=0.7,
+                    max_tokens=max_output_tokens,
+                    top_p=0.9,
+                    stream=True,
+                )
+                for chunk in stream:
+                    choices = getattr(chunk, "choices", None)
+                    if not choices:
+                        continue
+                    delta = getattr(choices[0], "delta", None)
+                    if delta is None:
+                        continue
+                    text = getattr(delta, "content", None)
+                    if text:
+                        emitted_text = True
+                        yield {"type": "delta", "text": text}
+                    tc_deltas = getattr(delta, "tool_calls", None) or []
+                    for tc in tc_deltas:
+                        idx = getattr(tc, "index", 0)
+                        entry = tool_calls_acc.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                        if getattr(tc, "id", None):
+                            entry["id"] = tc.id
+                        fn = getattr(tc, "function", None)
+                        if fn is not None:
+                            if getattr(fn, "name", None):
+                                entry["name"] += fn.name
+                            if getattr(fn, "arguments", None):
+                                entry["arguments"] += fn.arguments
+                if emitted_text or tool_calls_acc:
+                    stream_succeeded = True
+                    break
+            except Exception as err:
+                if emitted_text:
+                    raise
+                logger.warning("Groq streaming tool call failed on %s: %s", model, err)
+                continue
+
+        if not stream_succeeded:
+            break
+
+        if tool_calls_acc and not emitted_text:
+            ordered_calls = [tool_calls_acc[i] for i in sorted(tool_calls_acc)]
+            working.append({
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": tc["id"] or f"call_{idx}",
+                        "type": "function",
+                        "function": {"name": tc["name"], "arguments": tc["arguments"]},
+                    }
+                    for idx, tc in enumerate(ordered_calls)
+                ],
+            })
+            for idx, tc in enumerate(ordered_calls):
+                tc_id = tc["id"] or f"call_{idx}"
+                yield {"type": "tool", "name": tc["name"], "status": "running"}
+                result = execute_tool(tc["name"], tc["arguments"])
+                working.append({"role": "tool", "tool_call_id": tc_id, "content": result})
+            continue
+
+        if emitted_text:
+            return
+
+    for delta in stream_llm_with_fallback(working, max_output_tokens=max_output_tokens):
+        yield {"type": "delta", "text": delta}
 
 # --------------------
 # Rate-limited wrapper

@@ -2,7 +2,7 @@
  * Reads an SSE response stream (`text/event-stream`) and dispatches parsed JSON events.
  * Handles chunk boundaries, CRLF line endings, and AbortSignal cancellation.
  */
-export async function readSseStream(response, { signal, onDelta, onDone, onError } = {}) {
+export async function readSseStream(response, { signal, onDelta, onTool, onDone, onError } = {}) {
   if (!response.body) {
     throw new Error("Streaming is not supported by this browser.");
   }
@@ -35,6 +35,8 @@ export async function readSseStream(response, { signal, onDelta, onDone, onError
     if (event.type === "delta" && typeof event.text === "string") {
       finalReply += event.text;
       onDelta?.(event.text, finalReply);
+    } else if (event.type === "tool") {
+      onTool?.(event);
     } else if (event.type === "done") {
       doneReceived = true;
       if (typeof event.reply === "string" && event.reply) {
