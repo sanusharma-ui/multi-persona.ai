@@ -67,6 +67,7 @@ GROQ_IMAGE_FALLBACK_MODEL = os.getenv(
     "GROQ_IMAGE_FALLBACK_MODEL",
     "qwen/qwen3.8-27b"
 )
+WHISPER_MODEL = os.getenv("WHISPER_MODEL", "whisper-large-v3-turbo")
 
 gemini_client = None
 if GEMINI_API_KEY:
@@ -1507,3 +1508,22 @@ def generate_response(
         image_path=image_path,
         user_id=user_id,
     )
+
+
+def transcribe_audio(
+    audio_bytes: bytes,
+    filename: str = "audio.webm",
+    language: Optional[str] = None,
+) -> str:
+    if not audio_bytes:
+        raise ValueError("Empty audio input.")
+    kwargs: Dict[str, Any] = {
+        "file": (filename or "audio.webm", audio_bytes),
+        "model": WHISPER_MODEL,
+        "response_format": "text",
+    }
+    if language and language.strip():
+        kwargs["language"] = language.strip()[:10]
+    transcript = groq_client.audio.transcriptions.create(**kwargs)
+    text = transcript if isinstance(transcript, str) else getattr(transcript, "text", "")
+    return str(text or "").strip()

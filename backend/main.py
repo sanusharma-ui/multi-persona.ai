@@ -432,3 +432,53 @@ async def chat_image_stream(
     return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
 
 # Uploaded images are temporary inputs, never publicly served.
+
+ALLOWED_AUDIO_TYPES = {
+    "audio/webm",
+    "video/webm",
+    "audio/mp4",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/ogg",
+    "audio/m4a",
+    "audio/x-m4a",
+}
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
+
+
+@app.post("/audio/transcribe")
+async def audio_transcribe(
+    file: UploadFile = File(...),
+    language: Optional[str] = Form(None),
+    req: Request = None,
+):
+    get_user_id(req)
+    raw_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    if raw_type and raw_type not in ALLOWED_AUDIO_TYPES:
+        raise HTTPException(status_code=400, detail="Unsupported audio format.")
+
+    audio_bytes = await file.read(MAX_AUDIO_BYTES + 1)
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Empty audio recording.")
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=400, detail="Audio too big! Max 10MB.")
+
+    import backend.groq_handler as groq_handler
+
+    user_ip = get_user_ip(req)
+    if groq_handler.is_user_rate_limited(user_ip, limit=20, period=60):
+        raise HTTPException(status_code=429, detail="Rate limit reached. Please try again in one minute.")
+
+    try:
+        text = await run_in_threadpool(
+            groq_handler.transcribe_audio,
+            audio_bytes=audio_bytes,
+            filename=file.filename or "audio.webm",
+            language=language,
+        )
+        return {"text": text, "model": getattr(groq_handler, "WHISPER_MODEL", "whisper-large-v3-turbo")}
+    except Exception as exc:
+        traceback.print_exc()
+        raise HTTPException(status_code=503, detail="Could not transcribe audio. Please retry.") from exc

@@ -1,11 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import { getAccessToken } from "../../lib/auth";
 
 export default function ChatComposer({
   isAssistant,
   composerError,
+  setComposerError,
   storageError,
   isCouncilMode,
   setIsCouncilMode,
+  voiceMode,
+  setVoiceMode,
+  userId,
+  backendUrl,
   loading,
   isStreaming,
   regenerateLast,
@@ -21,59 +27,149 @@ export default function ChatComposer({
 }) {
   const textareaRef = useRef(null);
   const [isListening, setIsListening] = useState(false);
-  const [speechSupported] = useState(() => Boolean(window.SpeechRecognition || window.webkitSpeechRecognition));
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [speechSupported] = useState(() =>
+    Boolean((navigator.mediaDevices?.getUserMedia && window.MediaRecorder) || window.SpeechRecognition || window.webkitSpeechRecognition),
+  );
   const recognitionRef = useRef(null);
+  const recorderRef = useRef(null);
+  const streamRef = useRef(null);
+  const chunksRef = useRef([]);
 
   const shortName = currentPersonaName ? currentPersonaName.split(" ")[0] : "Shift";
 
-  // Toggle voice input via native Web Speech API (zero backend dependencies)
-  const toggleListening = useCallback(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
+  const stopMediaStream = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  }, []);
+
+  const transcribeBlob = useCallback(async (blob) => {
+    setIsTranscribing(true);
+    setComposerError?.("");
+    try {
+      const token = await getAccessToken(userId);
+      const formData = new FormData();
+      const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+      formData.append("file", blob, `voice.${ext}`);
+      const res = await fetch(`${backendUrl}/audio/transcribe`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not transcribe audio.");
+      }
+      const transcript = (data.text || "").trim();
+      if (!transcript) {
+        setComposerError?.("No speech detected. Try speaking a bit closer to the mic.");
+        return;
+      }
+      if (voiceMode) {
+        const combined = input.trim() ? `${input.trim()} ${transcript}` : transcript;
+        sendMessage(combined);
+      } else {
+        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    } catch (err) {
+      setComposerError?.(err.message || "Voice transcription failed. Please retry.");
+    } finally {
+      setIsTranscribing(false);
+    }
+  }, [backendUrl, input, sendMessage, setComposerError, setInput, userId, voiceMode]);
+
+  // Toggle voice input: prefers Groq Whisper (MediaRecorder), falls back to Web Speech API
+  const toggleListening = useCallback(async () => {
+    if (isTranscribing) return;
 
     if (isListening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // ignore
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.stop();
+      } else {
+        try { recognitionRef.current?.stop(); } catch { /* ignore */ }
       }
       setIsListening(false);
       return;
     }
 
+    if (navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+      try {
+        setComposerError?.("");
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        streamRef.current = stream;
+        const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"]
+          .find((type) => MediaRecorder.isTypeSupported?.(type));
+        const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        chunksRef.current = [];
+
+        recorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) chunksRef.current.push(event.data);
+        };
+        recorder.onstop = () => {
+          setIsListening(false);
+          stopMediaStream();
+          const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+          chunksRef.current = [];
+          if (blob.size > 0) transcribeBlob(blob);
+        };
+        recorder.onerror = () => {
+          setIsListening(false);
+          stopMediaStream();
+          setComposerError?.("Microphone recording failed.");
+        };
+
+        recorderRef.current = recorder;
+        recorder.start();
+        setIsListening(true);
+        return;
+      } catch (err) {
+        stopMediaStream();
+        if (err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError") {
+          setComposerError?.("Microphone access denied. Allow mic permission to use voice input.");
+          return;
+        }
+      }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
     try {
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.lang = "en-US";
-
       recognition.onstart = () => setIsListening(true);
       recognition.onend = () => setIsListening(false);
       recognition.onerror = () => setIsListening(false);
       recognition.onresult = (event) => {
         const transcript = event.results?.[0]?.[0]?.transcript;
         if (transcript) {
-          setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+          if (voiceMode) sendMessage(transcript);
+          else setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
         }
       };
-
       recognitionRef.current = recognition;
       recognition.start();
     } catch {
       setIsListening(false);
     }
-  }, [isListening, setInput]);
+  }, [isListening, isTranscribing, sendMessage, setComposerError, setInput, stopMediaStream, transcribeBlob, voiceMode]);
 
-  // Clean up recognition on unmount
+  // Clean up recorder and recognition on unmount
   useEffect(() => {
     return () => {
       try {
+        if (recorderRef.current && recorderRef.current.state !== "inactive") {
+          recorderRef.current.onstop = null;
+          recorderRef.current.stop();
+        }
         recognitionRef.current?.abort();
       } catch {
         // ignore
       }
+      stopMediaStream();
     };
-  }, []);
+  }, [stopMediaStream]);
 
   // Auto-resize textarea
   useLayoutEffect(() => {
@@ -119,6 +215,17 @@ export default function ChatComposer({
             <span>Council {isCouncilMode ? "Active" : "Off"}</span>
           </button>
         )}
+
+        <button
+          type="button"
+          className={`quick-btn ${voiceMode ? "active" : ""}`}
+          onClick={() => setVoiceMode((value) => !value)}
+          disabled={loading || isStreaming}
+          title="Auto-send voice recordings and speak replies aloud"
+        >
+          <span aria-hidden="true">🎙️</span>
+          <span>Voice {voiceMode ? "On" : "Off"}</span>
+        </button>
 
         <button
           className="quick-btn"
@@ -192,8 +299,8 @@ export default function ChatComposer({
               type="button"
               className={`icon-btn mic-btn ${isListening ? "active-listening" : ""}`}
               onClick={toggleListening}
-              disabled={loading || isStreaming}
-              title={isListening ? "Listening... Click to stop" : "Voice dictation"}
+              disabled={loading || isStreaming || isTranscribing}
+              title={isTranscribing ? "Transcribing…" : isListening ? "Listening... Click to stop" : "Voice input (Whisper)"}
               aria-label="Voice input"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -217,7 +324,9 @@ export default function ChatComposer({
               }
             }}
             placeholder={
-              isListening
+              isTranscribing
+                ? "Transcribing voice…"
+                : isListening
                 ? "Listening... speak now"
                 : isCouncilMode
                 ? "Ask the Council (Neo, Rishi & Nyra)..."

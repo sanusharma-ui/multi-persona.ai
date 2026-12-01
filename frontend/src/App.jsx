@@ -45,8 +45,10 @@ function ChatApp({ user }) {
         coldStart={chat.coldStart} loading={chat.loading} onExplore={() => chat.setIsGalleryOpen(true)}
         chooseShift={chat.chooseShift}
         sendMessage={chat.sendMessage} retryMessage={chat.retryMessage} />
-      <ChatComposer isAssistant={chat.isAssistant} composerError={chat.composerError} storageError={chat.history.storageError}
+      <ChatComposer isAssistant={chat.isAssistant} composerError={chat.composerError} setComposerError={chat.setComposerError} storageError={chat.history.storageError}
         isCouncilMode={chat.isCouncilMode} setIsCouncilMode={chat.setIsCouncilMode}
+        voiceMode={chat.voiceMode} setVoiceMode={chat.setVoiceMode}
+        userId={user.id} backendUrl={chat.backendUrl}
         loading={chat.loading} isStreaming={chat.isStreaming} regenerateLast={chat.regenerateLast}
         canRegenerate={chat.messages.some((message) => message.request)} stopResponse={chat.stopResponse}
         imagePreview={chat.imagePreview} onRemoveImage={chat.onRemoveImage} handleImageUpload={chat.handleImageUpload}

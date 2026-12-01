@@ -6,6 +6,7 @@ import { fallbackPersonaList, personaAvatars } from "../data/shifts";
 import { backendUrl } from "../lib/config";
 import { ASSISTANT_INPUT_LIMIT } from "../lib/assistantContext";
 import { readLocalLlmConfig, writeLocalLlmConfig } from "../lib/localLlmConfig";
+import { speakText, stopSpeaking } from "../lib/speech";
 
 export default function useChatController(userId) {
   const [hasAgreed, setHasAgreed] = useState(
@@ -41,6 +42,8 @@ export default function useChatController(userId) {
 
   const [localLlmConfig, setLocalLlmConfig] = useState(() => readLocalLlmConfig());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(() => readPreference("shifts-voice-mode") === "true");
+  const lastSpokenIdRef = useRef(null);
   const saveLocalLlmConfig = useCallback((nextConfig) => {
     setLocalLlmConfig(writeLocalLlmConfig(nextConfig));
   }, []);
@@ -79,6 +82,25 @@ export default function useChatController(userId) {
   useEffect(() => {
     if (selectedPersona !== "assistant") writePreference("selectedPersona", selectedPersona);
   }, [selectedPersona]);
+
+  useEffect(() => {
+    writePreference("shifts-voice-mode", String(voiceMode));
+    if (!voiceMode) {
+      stopSpeaking();
+    } else {
+      const last = messages[messages.length - 1];
+      lastSpokenIdRef.current = last?.id || null;
+    }
+  }, [voiceMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!voiceMode || loading || isStreaming) return;
+    const last = messages[messages.length - 1];
+    if (last && last.role === "assistant" && !last.pending && !last.isTyping && !last.failed && last.content && last.id !== lastSpokenIdRef.current) {
+      lastSpokenIdRef.current = last.id;
+      speakText(last.content);
+    }
+  }, [voiceMode, loading, isStreaming, messages]);
 
   const currentAvatar =
     isAssistant ? "✦" : personaAvatars[selectedPersona] || personaAvatars.default;
@@ -216,7 +238,7 @@ export default function useChatController(userId) {
   return {
     hasAgreed, handleAgree, isOnboardingOpen, completeOnboarding,
     history, messages, historyOpen, setHistoryOpen, closeHistory,
-    composerError, input, setInput, imagePreview, onRemoveImage,
+    composerError, setComposerError, input, setInput, imagePreview, onRemoveImage,
     isDarkMode, setIsDarkMode, selectedPersona, currentPersonaName, currentAvatar,
     personaList, PERSONAS, isGalleryOpen, setIsGalleryOpen, isCouncilMode, setIsCouncilMode,
     loading, isStreaming, coldStart, handleImageUpload, stopResponse,
@@ -224,6 +246,7 @@ export default function useChatController(userId) {
     isAssistant, switchMode, selectConversation,
     pendingSwitch, cancelSwitch, confirmSwitch,
     localLlmConfig, saveLocalLlmConfig, isSettingsOpen, setIsSettingsOpen, backendUrl,
+    voiceMode, setVoiceMode,
     retryMessage,
   };
 

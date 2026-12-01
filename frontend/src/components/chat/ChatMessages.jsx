@@ -2,31 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import MarkdownMessage from "./MarkdownMessage";
 import EmptyHeroState from "./EmptyHeroState";
 import { PERSONA_BLURBS, personaAvatars, fallbackPersonaList } from "../../data/shifts";
-
-// Helper for clean TTS speech without markdown artifacts
-function speakText(text, onStart, onEnd) {
-  if (!("speechSynthesis" in window)) return null;
-  window.speechSynthesis.cancel();
-
-  const clean = text
-    .replace(/```[\s\S]*?```/g, "Code snippet omitted.")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/[#*_~>]/g, "")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .trim();
-
-  if (!clean) return null;
-
-  const utterance = new SpeechSynthesisUtterance(clean);
-  utterance.rate = 1.05;
-  utterance.pitch = 1.0;
-  utterance.onstart = () => onStart();
-  utterance.onend = () => onEnd();
-  utterance.onerror = () => onEnd();
-
-  window.speechSynthesis.speak(utterance);
-  return utterance;
-}
+import { speakText } from "../../lib/speech";
 
 function UserMessageItem({ message }) {
   const [copied, setCopied] = useState(false);
