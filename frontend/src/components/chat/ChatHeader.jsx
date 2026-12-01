@@ -13,6 +13,8 @@ export default function ChatHeader({
   setIsDarkMode,
   user,
   onBeforeSignOut,
+  setIsSettingsOpen,
+  localLlmEnabled,
 }) {
   const shortPersonaName = currentPersonaName ? currentPersonaName.split(" ")[0] : "Shift";
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -84,6 +86,17 @@ export default function ChatHeader({
 
         {/* Right: Mode Switch + History + Clear + Theme + Account */}
         <div className="header-right">
+          {localLlmEnabled && (
+            <button
+              type="button"
+              className="local-llm-badge"
+              onClick={() => setIsSettingsOpen(true)}
+              title="Local / Colab LLM is active — click to configure"
+            >
+              <span className="local-llm-dot" aria-hidden="true" />
+              Local LLM
+            </button>
+          )}
           {/* Mode Switcher Pill */}
           <button
             className="top-action mode-switch header-mode-btn"
@@ -166,6 +179,21 @@ export default function ChatHeader({
                   </svg>
                 )}
                 <span className="header-option-label">{isDarkMode ? "Light mode" : "Dark mode"}</span>
+              </button>
+
+              {/* Local / Colab LLM Settings */}
+              <button
+                className="top-action header-icon-btn"
+                onClick={() => runOption(() => setIsSettingsOpen(true))}
+                aria-haspopup="dialog"
+                title="Local / Colab LLM Settings"
+                aria-label="Local LLM Settings"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+                <span className="header-option-label">Local LLM</span>
               </button>
             </div>
           </div>

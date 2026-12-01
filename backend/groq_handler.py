@@ -21,6 +21,7 @@ from backend.personas import PERSONAS, EMOTION_AWARE_PERSONAS
 from backend.character_service import characters, LoreResult
 from backend.identity import normalize_user_id
 from backend.knowledge_fetcher import fetch_knowledge_context, should_fetch_knowledge
+from backend.local_llm import call_local_llm, get_active_local_llm, stream_local_llm
 from backend.tools import TOOL_DEFINITIONS, execute_tool
 from .safety_engine import (
     detect_mood,
@@ -57,14 +58,14 @@ GEMINI_TEXT_MODEL = os.getenv(
 
 GEMINI_IMAGE_MODEL = os.getenv(
     "GEMINI_IMAGE_MODEL",
-    "gemini-2.0-flash"
+    "gemini-2.5-flash"
 )
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 GROQ_IMAGE_FALLBACK_MODEL = os.getenv(
     "GROQ_IMAGE_FALLBACK_MODEL",
-    "meta-llama/llama-4-scout-17b-16e-instruct"
+    "qwen/qwen3.8-27b"
 )
 
 gemini_client = None
@@ -132,10 +133,8 @@ PERIOD = 60
 # --------------------
 MODEL_PRIORITY = [
     "openai/gpt-oss-120b",
-    "groq/compound",
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "meta-llama/llama-4-maverick-17b-128e-instruct",
-    "llama-3.1-8b-instant",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
 ]
 
 # --------------------
@@ -732,6 +731,15 @@ def safe_groq_image_call(
 # LLM router
 # --------------------
 def call_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: int = 3500) -> str:
+    local_cfg = get_active_local_llm()
+    if local_cfg is not None:
+        logger.info("Routing request to Local LLM: %s", local_cfg.base_url)
+        msg = call_local_llm(local_cfg, messages, max_output_tokens=max_output_tokens)
+        content = msg.get("content") if isinstance(msg, dict) else getattr(msg, "content", None)
+        if content and str(content).strip():
+            return str(content).strip()
+        raise ValueError("Received empty response from Local LLM.")
+
     # Preserve the existing persona provider contract unless explicitly overridden.
     options = {"max_output_tokens": max_output_tokens} if max_output_tokens != 3500 else {}
     is_image_request = has_image_message(messages)
@@ -899,6 +907,19 @@ def _try_stream_provider(stream_fn) -> Iterator[str]:
 
 def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: int = 3500) -> Iterator[str]:
     """Stream tokens from the first available provider, falling back before any token is emitted."""
+    local_cfg = get_active_local_llm()
+    if local_cfg is not None:
+        logger.info("Streaming request to Local LLM: %s", local_cfg.base_url)
+        emitted = False
+        for delta in stream_local_llm(local_cfg, messages, max_output_tokens=max_output_tokens):
+            text = delta.get("content") if isinstance(delta, dict) else None
+            if text:
+                emitted = True
+                yield text
+        if not emitted:
+            raise ValueError("Received empty stream from Local LLM.")
+        return
+
     options = {"max_output_tokens": max_output_tokens} if max_output_tokens != 3500 else {}
     is_image_request = has_image_message(messages)
 
@@ -958,6 +979,30 @@ def call_llm_with_tools(
     max_output_tokens: int = 3500,
     max_rounds: int = 4,
 ) -> str:
+    local_cfg = get_active_local_llm()
+    if local_cfg is not None:
+        working = list(messages)
+        for _ in range(max_rounds):
+            msg = call_local_llm(local_cfg, working, max_output_tokens=max_output_tokens, tools=TOOL_DEFINITIONS)
+            tool_calls = msg.get("tool_calls") or []
+            if tool_calls:
+                working.append({
+                    "role": "assistant",
+                    "content": msg.get("content") or "",
+                    "tool_calls": tool_calls,
+                })
+                for idx, tc in enumerate(tool_calls):
+                    fn = tc.get("function") or {}
+                    tc_id = tc.get("id") or f"call_{idx}"
+                    result = execute_tool(fn.get("name", ""), fn.get("arguments", "{}"))
+                    working.append({"role": "tool", "tool_call_id": tc_id, "content": result})
+                continue
+            content = msg.get("content")
+            if content and str(content).strip():
+                return str(content).strip()
+            break
+        raise ValueError("Received empty response from Local LLM.")
+
     if has_image_message(messages):
         return call_llm_with_fallback(messages, max_output_tokens=max_output_tokens)
 
@@ -1016,6 +1061,52 @@ def stream_llm_with_tools(
     max_output_tokens: int = 3500,
     max_rounds: int = 4,
 ) -> Iterator[Dict[str, Any]]:
+    local_cfg = get_active_local_llm()
+    if local_cfg is not None:
+        working = list(messages)
+        for _ in range(max_rounds):
+            emitted_text = False
+            tool_calls_acc: Dict[int, Dict[str, str]] = {}
+            for delta in stream_local_llm(local_cfg, working, max_output_tokens=max_output_tokens, tools=TOOL_DEFINITIONS):
+                text = delta.get("content")
+                if text:
+                    emitted_text = True
+                    yield {"type": "delta", "text": text}
+                for tc in (delta.get("tool_calls") or []):
+                    idx = tc.get("index", 0)
+                    entry = tool_calls_acc.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                    if tc.get("id"):
+                        entry["id"] = tc["id"]
+                    fn = tc.get("function") or {}
+                    if fn.get("name"):
+                        entry["name"] += fn["name"]
+                    if fn.get("arguments"):
+                        entry["arguments"] += fn["arguments"]
+            if tool_calls_acc and not emitted_text:
+                ordered_calls = [tool_calls_acc[i] for i in sorted(tool_calls_acc)]
+                working.append({
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": tc["id"] or f"call_{idx}",
+                            "type": "function",
+                            "function": {"name": tc["name"], "arguments": tc["arguments"]},
+                        }
+                        for idx, tc in enumerate(ordered_calls)
+                    ],
+                })
+                for idx, tc in enumerate(ordered_calls):
+                    tc_id = tc["id"] or f"call_{idx}"
+                    yield {"type": "tool", "name": tc["name"], "status": "running"}
+                    result = execute_tool(tc["name"], tc["arguments"])
+                    working.append({"role": "tool", "tool_call_id": tc_id, "content": result})
+                continue
+            if emitted_text:
+                return
+            break
+        raise ValueError("Received empty stream from Local LLM.")
+
     if has_image_message(messages):
         for delta in stream_llm_with_fallback(messages, max_output_tokens=max_output_tokens):
             yield {"type": "delta", "text": delta}
@@ -1112,6 +1203,10 @@ def rate_limited_generate(user_ip: str, **kwargs) -> str:
     return generate_response_impl(**kwargs)
 
 
+_DEFAULT_CALL_LLM_WITH_FALLBACK = call_llm_with_fallback
+_DEFAULT_STREAM_LLM_WITH_FALLBACK = stream_llm_with_fallback
+
+
 # --------------------
 # Core response generation
 # --------------------
@@ -1204,6 +1299,21 @@ def _prepare_generation(
         knowledge_meta=knowledge_result,
         lore_result=lore_result,
     )
+
+    if not lore_result.requested and not has_image:
+        messages = [
+            messages[0],
+            {
+                "role": "system",
+                "content": (
+                    "TOOLS AVAILABLE: You have web_search, fetch_webpage, calculate, and "
+                    "get_current_datetime tools. When the user asks for latest news, real-time "
+                    "info, web lookups, webpage contents, exact math, or current date/time, "
+                    "call the appropriate tool instead of saying you lack live access."
+                ),
+            },
+            *messages[1:],
+        ]
 
     emotion_signature = "no-emotion"
     if persona_key in EMOTION_AWARE_PERSONAS:
@@ -1305,7 +1415,10 @@ def generate_response_impl(
             return payload
 
         try:
-            raw_response = call_llm_with_fallback(payload["messages"])
+            if payload["has_image"] or call_llm_with_fallback is not _DEFAULT_CALL_LLM_WITH_FALLBACK:
+                raw_response = call_llm_with_fallback(payload["messages"])
+            else:
+                raw_response = call_llm_with_tools(payload["messages"])
         except Exception as e:
             logger.error("All LLM providers failed: %s", e)
             return "Models are currently busy. Please try again in a few seconds."
@@ -1341,9 +1454,15 @@ def generate_response_stream(
 
         chunks: List[str] = []
         try:
-            for delta in stream_llm_with_fallback(payload["messages"]):
-                chunks.append(delta)
-                yield {"type": "delta", "text": delta}
+            if payload["has_image"] or stream_llm_with_fallback is not _DEFAULT_STREAM_LLM_WITH_FALLBACK:
+                for delta in stream_llm_with_fallback(payload["messages"]):
+                    chunks.append(delta)
+                    yield {"type": "delta", "text": delta}
+            else:
+                for event in stream_llm_with_tools(payload["messages"]):
+                    if event.get("type") == "delta" and event.get("text"):
+                        chunks.append(event["text"])
+                    yield event
         except Exception as e:
             logger.error("All LLM stream providers failed: %s", e)
             if not chunks:

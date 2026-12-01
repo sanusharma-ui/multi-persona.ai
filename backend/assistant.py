@@ -108,9 +108,11 @@ def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = Non
 
 def stream_respond(payload: AssistantRequest, user_ip: str, image_url: str | None = None):
     import backend.groq_handler as groq_handler
+    from backend.local_llm import get_active_local_llm
 
     if groq_handler.is_user_rate_limited(user_ip, limit=20, period=60):
         raise HTTPException(429, "Message limit reached. Please try again in one minute.")
+    local_cfg = get_active_local_llm()
     messages = _build_messages(payload, image_url)
     headers = {
         "Cache-Control": "no-cache",
@@ -119,7 +121,10 @@ def stream_respond(payload: AssistantRequest, user_ip: str, image_url: str | Non
     }
 
     def event_stream():
+        from backend.local_llm import get_active_local_llm, reset_active_local_llm, set_active_local_llm
+
         chunks: list[str] = []
+        token = set_active_local_llm(local_cfg)
         try:
             tool_streamer = getattr(groq_handler, "stream_llm_with_tools", None)
             if tool_streamer is not None and not image_url:
@@ -137,6 +142,8 @@ def stream_respond(payload: AssistantRequest, user_ip: str, image_url: str | Non
             yield f"data: {json.dumps({'type': 'done', 'reply': reply, 'mode': 'assistant', 'display_name': 'Assistant'}, ensure_ascii=False)}\n\n"
         except Exception:
             yield f"data: {json.dumps({'type': 'error', 'detail': 'Assistant is temporarily unavailable. Please retry.'}, ensure_ascii=False)}\n\n"
+        finally:
+            reset_active_local_llm(token)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream", headers=headers)
 

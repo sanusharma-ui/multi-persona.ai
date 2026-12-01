@@ -5,6 +5,7 @@ import { readPreference, writePreference } from "../lib/preferences";
 import { fallbackPersonaList, personaAvatars } from "../data/shifts";
 import { backendUrl } from "../lib/config";
 import { ASSISTANT_INPUT_LIMIT } from "../lib/assistantContext";
+import { readLocalLlmConfig, writeLocalLlmConfig } from "../lib/localLlmConfig";
 
 export default function useChatController(userId) {
   const [hasAgreed, setHasAgreed] = useState(
@@ -38,7 +39,12 @@ export default function useChatController(userId) {
 
   const selectedLanguage = "en";
 
-  const requests = useChatRequests({ history, backendUrl, userId, language: selectedLanguage });
+  const [localLlmConfig, setLocalLlmConfig] = useState(() => readLocalLlmConfig());
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const saveLocalLlmConfig = useCallback((nextConfig) => {
+    setLocalLlmConfig(writeLocalLlmConfig(nextConfig));
+  }, []);
+  const requests = useChatRequests({ history, backendUrl, userId, language: selectedLanguage, localLlmConfig });
   const { loading } = requests;
   const isStreaming = messages.some((message) => message.isTyping);
   const currentPersonaName = isAssistant ? "Assistant" : personaList[selectedPersona] || fallbackPersonaList[selectedPersona] || fallbackPersonaList.default;
@@ -217,6 +223,7 @@ export default function useChatController(userId) {
     changeConversation, clearChat, chooseShift, sendMessage, regenerateLast,
     isAssistant, switchMode, selectConversation,
     pendingSwitch, cancelSwitch, confirmSwitch,
+    localLlmConfig, saveLocalLlmConfig, isSettingsOpen, setIsSettingsOpen, backendUrl,
     retryMessage,
   };
 

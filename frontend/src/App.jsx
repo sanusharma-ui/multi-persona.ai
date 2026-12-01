@@ -8,6 +8,7 @@ import ChatHeader from "./components/chat/ChatHeader";
 import ChatMessages from "./components/chat/ChatMessages";
 import ChatComposer from "./components/chat/ChatComposer";
 import SwitchConfirmation from "./components/chat/SwitchConfirmation";
+import LocalLlmSettingsModal from "./components/chat/LocalLlmSettingsModal";
 import FeedbackLink from "./components/layout/FeedbackLink";
 import useAuth from "./hooks/useAuth";
 import AuthScreen from "./components/auth/AuthScreen";
@@ -32,7 +33,9 @@ function ChatApp({ user }) {
       <ChatHeader isAssistant={chat.isAssistant} switchMode={chat.switchMode} currentAvatar={chat.currentAvatar} currentPersonaName={chat.currentPersonaName}
         user={user} onBeforeSignOut={chat.stopResponse}
         setHistoryOpen={chat.setHistoryOpen} setIsGalleryOpen={chat.setIsGalleryOpen}
-        clearChat={chat.clearChat} isDarkMode={chat.isDarkMode} setIsDarkMode={chat.setIsDarkMode} />
+        clearChat={chat.clearChat} isDarkMode={chat.isDarkMode} setIsDarkMode={chat.setIsDarkMode}
+        setIsSettingsOpen={chat.setIsSettingsOpen}
+        localLlmEnabled={Boolean(chat.localLlmConfig?.enabled && chat.localLlmConfig?.baseUrl)} />
       {chat.historyOpen && <ConversationHistory history={chat.history} onSelect={chat.selectConversation} onClose={chat.closeHistory} onAction={chat.changeConversation} />}
       {chat.isGalleryOpen && <ShiftGallery shifts={chat.PERSONAS} selectedShift={chat.selectedPersona}
         avatars={personaAvatars} onSelect={chat.chooseShift} onClose={() => chat.setIsGalleryOpen(false)} />}
@@ -52,6 +55,15 @@ function ChatApp({ user }) {
       {chat.pendingSwitch && <SwitchConfirmation change={chat.pendingSwitch}
         hasDraft={Boolean(chat.input.trim() || chat.imagePreview)} loading={chat.loading || chat.isStreaming}
         onCancel={chat.cancelSwitch} onConfirm={chat.confirmSwitch} />}
+      {chat.isSettingsOpen && (
+        <LocalLlmSettingsModal
+          config={chat.localLlmConfig}
+          backendUrl={chat.backendUrl}
+          userId={user.id}
+          onSave={chat.saveLocalLlmConfig}
+          onClose={() => chat.setIsSettingsOpen(false)}
+        />
+      )}
     </div>
   );
 }

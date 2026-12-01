@@ -27,6 +27,15 @@ from backend.groq_handler import (
 from backend.auth import authenticate
 from backend.assistant import router as assistant_router
 from backend.character_service import characters
+from backend.local_llm import (
+    LocalLlmConfig,
+    extract_local_llm_config,
+    get_active_local_llm,
+    list_local_models,
+    normalize_base_url,
+    reset_active_local_llm,
+    set_active_local_llm,
+)
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -46,7 +55,15 @@ async def require_account(request: Request, call_next):
             request.state.user_id = await authenticate(request)
         except HTTPException as exc:
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers)
-    return await call_next(request)
+    try:
+        local_cfg = extract_local_llm_config(request.headers)
+    except ValueError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=400)
+    token = set_active_local_llm(local_cfg)
+    try:
+        return await call_next(request)
+    finally:
+        reset_active_local_llm(token)
 
 
 # CORS wraps authentication so preflight and unauthorized responses keep CORS headers.
@@ -112,6 +129,31 @@ class UpdateUserMeta(BaseModel):
     name: Optional[str] = None
     interests: Optional[List[str]] = None
     notes: Optional[Dict[str, str]] = None
+
+
+class LocalLlmTestRequest(BaseModel):
+    base_url: str
+    model: str = ""
+    api_key: str = ""
+
+
+@app.post("/local-llm/test")
+def test_local_llm(payload: LocalLlmTestRequest, req: Request):
+    get_user_id(req)
+    try:
+        base_url = normalize_base_url(payload.base_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    cfg = LocalLlmConfig(
+        base_url=base_url,
+        model=(payload.model or "").strip()[:128],
+        api_key=(payload.api_key or "").strip()[:256] or "local",
+    )
+    try:
+        models = list_local_models(cfg)
+        return {"ok": True, "base_url": base_url, "models": models}
+    except Exception as exc:
+        return {"ok": False, "base_url": base_url, "models": [], "detail": f"Could not reach local LLM: {exc}"}
 
 # -------------------------
 # Routes
@@ -295,9 +337,12 @@ def chat_stream(payload: ChatRequest, mode: str = "default", reset: bool = False
         mem = {"user": {"name": None, "interests": [], "notes": {}}, "conversations": []}
         save_persona_memory(mode, mem, user_id=user_id)
 
+    local_cfg = get_active_local_llm()
+
     def event_stream():
         from backend.groq_handler import generate_response_stream
 
+        token = set_active_local_llm(local_cfg)
         try:
             for event in generate_response_stream(
                 user_message=payload.message,
@@ -312,6 +357,8 @@ def chat_stream(payload: ChatRequest, mode: str = "default", reset: bool = False
         except Exception:
             traceback.print_exc()
             yield _sse_line({"type": "error", "detail": "Could not generate a response. Please retry."})
+        finally:
+            reset_active_local_llm(token)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)
 
@@ -356,9 +403,12 @@ async def chat_image_stream(
     user_ip = get_user_ip(req)
     display_name = characters.persona(mode)["name"]
 
+    local_cfg = get_active_local_llm()
+
     def event_stream():
         from backend.groq_handler import generate_response_stream
 
+        token = set_active_local_llm(local_cfg)
         try:
             for event in generate_response_stream(
                 user_message=user_text,
@@ -375,6 +425,7 @@ async def chat_image_stream(
             traceback.print_exc()
             yield _sse_line({"type": "error", "detail": "Could not process the image. Please retry."})
         finally:
+            reset_active_local_llm(token)
             if file_path.exists():
                 file_path.unlink()
 

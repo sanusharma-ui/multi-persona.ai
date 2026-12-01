@@ -4,8 +4,9 @@ import { revealResponse } from "../lib/revealResponse";
 import { readSseStream } from "../lib/sseStream";
 import { getAccessToken, supabase } from "../lib/auth";
 import { assistantContext } from "../lib/assistantContext";
+import { localLlmHeaders } from "../lib/localLlmConfig";
 
-export default function useChatRequests({ history, backendUrl, userId, language }) {
+export default function useChatRequests({ history, backendUrl, userId, language, localLlmConfig }) {
   const [loading, setLoading] = useState(false);
   const activeRequest = useRef(null);
   const stop = () => {
@@ -52,7 +53,11 @@ export default function useChatRequests({ history, backendUrl, userId, language 
         try {
           const token = await getAccessToken(userId);
           if (activeRequest.current !== controller) return;
-          const headers = { Authorization: `Bearer ${token}`, "x-conversation-id": context };
+          const headers = {
+            Authorization: `Bearer ${token}`,
+            "x-conversation-id": context,
+            ...localLlmHeaders(localLlmConfig),
+          };
           let body;
           let path;
           if (preview) {
