@@ -1,14 +1,14 @@
 /* CSS CUSTOM PROPERTIES */
 :root {
-  --bg: #f8fafc;
-  --bg-persona: #f8fafc;
-  --surface: rgba(255, 255, 255, 0.82);
-  --surface-2: #f1f5f9;
-  --surface-3: #e2e8f0;
-  --text: #0f172a;
-  --text-secondary: #334155;
-  --muted: #64748b;
-  --line: rgba(148, 163, 184, 0.22);
+  --bg: #ffffff;
+  --bg-persona: #ffffff;
+  --surface: rgba(255, 255, 255, 0.90);
+  --surface-2: #f4f4f5;
+  --surface-3: #e4e4e7;
+  --text: #09090b;
+  --text-secondary: #3f3f46;
+  --muted: #71717a;
+  --line: rgba(9, 9, 11, 0.09);
   --brand: #6366f1;
   --brand-light: rgba(99, 102, 241, 0.12);
   --brand-hover: #4f46e5;
@@ -29,14 +29,14 @@
 }
 
 .dark {
-  --bg: #0d0f14;
-  --bg-persona: #0d0f14;
-  --surface: rgba(19, 22, 31, 0.75);
-  --surface-2: rgba(27, 31, 44, 0.85);
-  --surface-3: #252a3a;
-  --text: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --muted: #64748b;
+  --bg: #09090b;
+  --bg-persona: #09090b;
+  --surface: rgba(17, 17, 20, 0.88);
+  --surface-2: #141418;
+  --surface-3: #222228;
+  --text: #fafafa;
+  --text-secondary: #a1a1aa;
+  --muted: #71717a;
   --line: rgba(255, 255, 255, 0.08);
   --brand: #818cf8;
   --brand-light: rgba(129, 140, 248, 0.14);
@@ -358,31 +358,21 @@ body {
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(ellipse 900px 520px at 18% -90px, var(--ambient-1), transparent 70%),
-    radial-gradient(ellipse 720px 480px at 96% 88%, var(--ambient-2), transparent 68%),
-    radial-gradient(circle 440px at 62% 44%, var(--brand-light), transparent 76%),
-    linear-gradient(145deg, transparent 35%, color-mix(in srgb, var(--ambient-2) 55%, transparent) 100%),
-    var(--bg-persona, var(--bg));
-  transition: background 0.6s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.6s ease;
+    radial-gradient(ellipse 68% 28% at 50% 0%, color-mix(in srgb, var(--brand) 5%, transparent), transparent 72%),
+    var(--bg);
+  transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
 }
 
-.app::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.38;
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--brand) 3%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--brand) 3%, transparent) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(ellipse 80% 65% at 50% 36%, black, transparent 78%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 36%, black, transparent 78%);
+.dark.app {
+  background:
+    radial-gradient(ellipse 68% 30% at 50% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 72%),
+    var(--bg);
 }
 
-.dark.app::before {
-  opacity: 0.24;
+/* Keep persona accent colors without muddying the clean dark/light canvas */
+.app.persona-default,
+.app[class*="persona-"] {
+  --bg-persona: var(--bg);
 }
 
 /* Custom subtle scrollbar so no harsh line cuts across screen */

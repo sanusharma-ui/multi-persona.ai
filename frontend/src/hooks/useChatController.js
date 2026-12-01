@@ -78,7 +78,7 @@ export default function useChatController(userId) {
     writePreference("darkMode", String(isDarkMode));
     document.documentElement.classList.toggle("dark", isDarkMode);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", isDarkMode ? "#0d0f14" : "#f8fafc");
+    if (meta) meta.setAttribute("content", isDarkMode ? "#09090b" : "#ffffff");
   }, [isDarkMode]);
 
   useEffect(() => {

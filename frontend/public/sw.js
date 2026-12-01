@@ -1,4 +1,4 @@
-const CACHE_NAME = "shifts-pwa-v2";
+const CACHE_NAME = "shifts-pwa-v3";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",

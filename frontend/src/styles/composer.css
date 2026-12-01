@@ -158,8 +158,11 @@
 }
 
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--brand) 65%, var(--line));
-  box-shadow: 0 12px 38px var(--brand-light), 0 0 0 2px var(--brand-light), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 0 0 1px color-mix(in srgb, var(--brand) 25%, transparent);
+}
+.dark .composer:focus-within {
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 0 1px color-mix(in srgb, var(--brand) 30%, transparent);
 }
 
 /* Voice Listening Active Glow */
