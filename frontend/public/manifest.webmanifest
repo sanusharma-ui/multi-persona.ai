@@ -4,10 +4,11 @@
   "description": "Shifts — An Interactive Comic Universe Powered by AI",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait-primary",
-  "background_color": "#0b0d14",
-  "theme_color": "#0b0d14",
+  "background_color": "#050507",
+  "theme_color": "#050507",
   "icons": [
     {
       "src": "/icons/icon-192.png",

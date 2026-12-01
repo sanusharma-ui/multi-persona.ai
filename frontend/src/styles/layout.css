@@ -1,6 +1,7 @@
 /* HEADER — Ultra-slim, Glassmorphic Floating HUD */
 .header {
-  height: 54px;
+  min-height: calc(54px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
   flex-shrink: 0;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 82%, transparent);
@@ -21,7 +22,7 @@
   justify-content: space-between;
   padding: 0 16px;
   gap: 10px;
-  height: 100%;
+  min-height: 54px;
 }
 
 .header-left {
