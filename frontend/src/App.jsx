@@ -10,14 +10,15 @@ import ChatComposer from "./components/chat/ChatComposer";
 import SwitchConfirmation from "./components/chat/SwitchConfirmation";
 import LocalLlmSettingsModal from "./components/chat/LocalLlmSettingsModal";
 import FeedbackLink from "./components/layout/FeedbackLink";
+import InstallPrompt from "./components/layout/InstallPrompt";
 import useAuth from "./hooks/useAuth";
 import AuthScreen from "./components/auth/AuthScreen";
 
 export default function App() {
   const auth = useAuth();
   if (auth.loading) return <div className="auth-loading" role="status"><div className="auth-loading-orbit" aria-hidden="true"><span /></div><p>Getting your space ready…</p></div>;
-  if (!auth.session || auth.recovery) return <AuthScreen auth={auth} />;
-  return <ChatApp key={auth.session.user.id} user={auth.session.user} />;
+  if (!auth.session || auth.recovery) return <><AuthScreen auth={auth} /><InstallPrompt /></>;
+  return <><ChatApp key={auth.session.user.id} user={auth.session.user} /><InstallPrompt /></>;
 }
 
 function ChatApp({ user }) {
