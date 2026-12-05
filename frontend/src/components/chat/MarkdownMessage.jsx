@@ -3,8 +3,9 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/cjs/styles/prism";
+import { downloadCodeFile, parseFenceDescriptor } from "../../lib/codeDownload";
 
-function CodeBlock({ language, code }) {
+function CodeBlock({ language, filename = "", code }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
 
@@ -17,6 +18,12 @@ function CodeBlock({ language, code }) {
     }).catch(() => setCopyError(true));
   }, [code]);
 
+  const handleDownload = useCallback(() => {
+    const extMap = { python: "py", javascript: "js", typescript: "ts", html: "html", css: "css", json: "json", bash: "sh", sql: "sql", markdown: "md" };
+    const fallbackName = `code.${extMap[language] || (language && language !== "text" ? language : "txt")}`;
+    downloadCodeFile({ filename: filename || fallbackName, content: code });
+  }, [code, filename, language]);
+
   return (
     <div className="code-block">
       <div className="code-header">
@@ -28,16 +35,28 @@ function CodeBlock({ language, code }) {
           </div>
           <span className="code-lang">
             <span className="code-lang-dot" />
-            {language.toUpperCase()}
+            {filename ? filename : language.toUpperCase()}
           </span>
         </div>
 
-        <button
-          className={`copy-btn ${copied ? "copied" : ""}`}
-          onClick={handleCopy}
-          title="Copy code"
-          aria-label="Copy code snippet"
-        >
+        <div className="code-header-actions">
+          <button
+            type="button"
+            className="copy-btn"
+            onClick={handleDownload}
+            title={`Download ${filename || language}`}
+            aria-label="Download code file"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Download</span>
+          </button>
+
+          <button
+            className={`copy-btn ${copied ? "copied" : ""}`}
+            onClick={handleCopy}
+            title="Copy code"
+            aria-label="Copy code snippet"
+          >
           {copied ? (
             <>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
@@ -50,6 +69,7 @@ function CodeBlock({ language, code }) {
             </>
           )}
         </button>
+        </div>
       </div>
 
       {copyError && <p className="code-copy-error" role="status">Copy unavailable. Select the code to copy manually.</p>}
@@ -82,7 +102,8 @@ export default function MarkdownMessage({ message }) {
           const child = React.Children.toArray(children)[0];
           if (!React.isValidElement(child)) return <pre>{children}</pre>;
           const match = /language-([^\s]+)/.exec(child.props.className || "");
-          return <CodeBlock language={match?.[1] || "text"} code={String(child.props.children).replace(/\n$/, "")} />;
+          const { language, filename } = parseFenceDescriptor(match?.[1] || "text");
+          return <CodeBlock language={language} filename={filename} code={String(child.props.children).replace(/\n$/, "")} />;
         },
         code: ({ children, className }) => <code className={className || "inline-code"}>{children}</code>,
       }}

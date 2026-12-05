@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import MarkdownMessage from "./MarkdownMessage";
 import EmptyHeroState from "./EmptyHeroState";
 import { PERSONA_BLURBS, personaAvatars, fallbackPersonaList } from "../../data/shifts";
 import { MAYA_DISCLAIMER } from "../../data/mayaWellness";
 import MayaCrisisCard from "../maya/MayaCrisisCard";
+import { downloadCodeFile, downloadCodeZip, extractCodeFiles } from "../../lib/codeDownload";
 import { speakText } from "../../lib/speech";
 
 function UserMessageItem({ message }) {
@@ -80,6 +81,11 @@ function AssistantMessageItem({ message, avatar, name, isAssistant, loading, ret
   };
 
   const canShowActions = !message.pending && !message.isTyping && Boolean(message.content);
+  const canPackCode = canShowActions && (isAssistant || message.persona === "neo");
+  const codeFiles = useMemo(
+    () => (canPackCode ? extractCodeFiles(message.content) : []),
+    [canPackCode, message.content],
+  );
 
   return (
     <article className={`message-row assistant ${message.council ? "council-reply" : ""}`}>
@@ -112,6 +118,36 @@ function AssistantMessageItem({ message, avatar, name, isAssistant, loading, ret
           ) : (
             <>
               <MarkdownMessage message={message.content} />
+              {codeFiles.length > 0 && (
+                <div className="code-pack-bar" role="region" aria-label="Downloadable code files">
+                  <div className="code-pack-head">
+                    <span className="code-pack-title">
+                      📦 {codeFiles.length === 1 ? "Downloadable File Ready" : `${codeFiles.length} Files Packed & Ready`}
+                    </span>
+                    <button
+                      type="button"
+                      className="code-pack-zip-btn"
+                      onClick={() => downloadCodeZip(codeFiles, codeFiles.length === 1 ? `${codeFiles[0].filename}.zip` : "shifts-code-pack.zip")}
+                    >
+                      ⬇ Download ZIP
+                    </button>
+                  </div>
+                  <div className="code-pack-files">
+                    {codeFiles.map((file) => (
+                      <button
+                        key={file.filename}
+                        type="button"
+                        className="code-pack-file-btn"
+                        onClick={() => downloadCodeFile(file)}
+                        title={`Download ${file.filename}`}
+                      >
+                        <span>⬇</span>
+                        <span>{file.filename}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {message.crisis && (
                 <MayaCrisisCard
                   helplines={message.helplines}

@@ -74,6 +74,12 @@
   background: var(--brand);
 }
 
+.code-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .copy-btn {
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -116,6 +122,73 @@
   font-size: 0.86em;
   font-weight: 500;
   border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
+}
+
+/* Downloadable Code Pack Bar (Chatbot & Neo) */
+.code-pack-bar {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--brand) 26%, var(--line));
+  background: color-mix(in srgb, var(--brand-light) 45%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.code-pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.code-pack-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.code-pack-zip-btn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.code-pack-zip-btn:hover {
+  opacity: 0.92;
+}
+
+.code-pack-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.code-pack-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.code-pack-file-btn:hover {
+  border-color: var(--brand);
 }
 
 .dark .inline-code {
