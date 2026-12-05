@@ -189,3 +189,59 @@ def test_local_llm_removes_chat_input_limit_and_reply_truncation(api, monkeypatc
         assert len(out) > 2500
     finally:
         local_llm.reset_active_local_llm(token)
+
+
+def test_neo_cloud_code_is_never_truncated_at_1000_chars(monkeypatch):
+    import importlib.util
+    from pathlib import Path
+    import dotenv
+    import groq
+
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: None)
+    monkeypatch.setattr(groq, "Groq", Mock())
+    monkeypatch.setenv("GROQ_API_KEY", "offline-test-placeholder")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("REDIS_URL", raising=False)
+
+    spec = importlib.util.spec_from_file_location("backend._test_neo_full", Path(__file__).parents[1] / "backend" / "groq_handler.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.set_cached_response = Mock()
+    mod.save_persona_memory = Mock()
+
+    big_calc = (
+        "Here is your calculator:\n\n"
+        "File: index.html\n```html\n" + ("<div>btn</div>\n" * 60) + "```\n\n"
+        "File: styles.css\n```css\n" + (".btn { color: #fff; }\n\n" * 60) + "```\n"
+    )
+    out = mod._finalize_generation(
+        big_calc,
+        {
+            "persona_key": "neo",
+            "mood": "neutral",
+            "clean_user_message": "build calculator",
+            "has_image": False,
+            "cache_key": "k-neo",
+            "mem": {"user": {}, "conversations": []},
+            "user_id": "u1",
+        },
+    )
+    assert out == big_calc.strip()
+    assert len(out) > 2000
+    assert "```css" in out
+
+
+def test_local_llm_optional_max_tokens_temp_and_coding_temperature():
+    from backend import local_llm
+
+    cfg = extract_local_llm_config({
+        "x-local-llm-url": "https://demo.ngrok-free.app",
+        "x-local-llm-max-tokens": "16384",
+        "x-local-llm-temperature": "0.3",
+    })
+    assert cfg.max_tokens == 16384
+    assert cfg.temperature == 0.3
+
+    auto_cfg = LocalLlmConfig(base_url="https://demo.ngrok-free.app")
+    assert local_llm._pick_temperature(auto_cfg, [{"role": "system", "content": "You are Neo — a principal software engineer."}]) == 0.4
+    assert local_llm._pick_temperature(auto_cfg, [{"role": "system", "content": "You are Maya."}]) == 0.65

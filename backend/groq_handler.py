@@ -1326,7 +1326,7 @@ def _prepare_generation(
         aria_mode=aria_mode,
     )
 
-    if not lore_result.requested and not has_image:
+    if not lore_result.requested and not has_image and persona_key != "neo":
         messages = [
             messages[0],
             {
@@ -1395,11 +1395,12 @@ def _finalize_generation(raw_response: str, ctx: Dict[str, Any]) -> str:
     if persona_key == "maya":
         raw_response = enforce_maya_medical_boundary(raw_response)
     local_active = get_active_local_llm() is not None
+    keep_full = local_active or ("```" in raw_response) or persona_key not in {"default", "maya", "diya"}
     reply = polish_reply(
         raw_response,
         persona_key,
         ctx["mood"],
-        max_length=None if local_active else 1000,
+        max_length=None if keep_full else 1000,
     )
 
     clean_user_message = ctx["clean_user_message"]
@@ -1408,7 +1409,7 @@ def _finalize_generation(raw_response: str, ctx: Dict[str, Any]) -> str:
     set_cached_response(ctx["cache_key"], reply, ttl=ttl)
 
     mem = ctx["mem"]
-    history_cap = 2000 if local_active else 500
+    history_cap = 6000 if (local_active or persona_key == "neo") else 1200
     mem["conversations"].append(
         {
             "role": "user",
@@ -1456,10 +1457,12 @@ def generate_response_impl(
             return payload
 
         try:
-            if payload["has_image"] or call_llm_with_fallback is not _DEFAULT_CALL_LLM_WITH_FALLBACK:
-                raw_response = call_llm_with_fallback(payload["messages"])
+            max_out = None if get_active_local_llm() is not None else (8192 if payload["persona_key"] == "neo" else 3500)
+            kwargs = {"max_output_tokens": max_out} if max_out != 3500 else {}
+            if payload["has_image"] or payload["persona_key"] == "neo" or call_llm_with_fallback is not _DEFAULT_CALL_LLM_WITH_FALLBACK:
+                raw_response = call_llm_with_fallback(payload["messages"], **kwargs)
             else:
-                raw_response = call_llm_with_tools(payload["messages"])
+                raw_response = call_llm_with_tools(payload["messages"], **kwargs)
         except Exception as e:
             logger.error("All LLM providers failed: %s", e)
             return "Models are currently busy. Please try again in a few seconds."
@@ -1505,12 +1508,14 @@ def generate_response_stream(
 
         chunks: List[str] = []
         try:
-            if payload["has_image"] or stream_llm_with_fallback is not _DEFAULT_STREAM_LLM_WITH_FALLBACK:
-                for delta in stream_llm_with_fallback(payload["messages"]):
+            max_out = None if get_active_local_llm() is not None else (8192 if payload["persona_key"] == "neo" else 3500)
+            kwargs = {"max_output_tokens": max_out} if max_out != 3500 else {}
+            if payload["has_image"] or payload["persona_key"] == "neo" or stream_llm_with_fallback is not _DEFAULT_STREAM_LLM_WITH_FALLBACK:
+                for delta in stream_llm_with_fallback(payload["messages"], **kwargs):
                     chunks.append(delta)
                     yield {"type": "delta", "text": delta}
             else:
-                for event in stream_llm_with_tools(payload["messages"]):
+                for event in stream_llm_with_tools(payload["messages"], **kwargs):
                     if event.get("type") == "delta" and event.get("text"):
                         chunks.append(event["text"])
                     yield event

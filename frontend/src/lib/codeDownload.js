@@ -117,7 +117,7 @@ function filenameFromContext(precedingText, code) {
     if (inlineTicks && looksLikeFilename(inlineTicks[1])) {
       return sanitizeRelativePath(inlineTicks[1]);
     }
-    const boldOrHeading = /^(?:#{1,6}\s*|\*\*|__)?([^\s*#`]+)(?:\*\*|__)?:?$/.exec(line);
+    const boldOrHeading = /^(?:#{1,6}\s*)?(?:\d+[.)]\s*)?(?:\*\*|__)?([^\s*#`]+)(?:\*\*|__)?:?$/.exec(line);
     if (boldOrHeading && looksLikeFilename(boldOrHeading[1])) {
       return sanitizeRelativePath(boldOrHeading[1]);
     }
@@ -165,7 +165,7 @@ export function extractCodeFiles(markdownText) {
   const text = String(markdownText || "");
   if (!text.trim()) return [];
 
-  const fenceRegex = /(^|\r?\n)(`{3,}|~{3,})([^\r\n]*)\r?\n([\s\S]*?)\r?\n\2(?=\r?\n|$)/g;
+  const fenceRegex = /(^|\r?\n)(`{3,}|~{3,})([^\r\n]*)\r?\n([\s\S]*?)(?:\r?\n\2(?=\r?\n|$)|$)/g;
   const files = [];
   const usedNames = new Set();
   let lastEnd = 0;

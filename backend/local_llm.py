@@ -18,6 +18,8 @@ class LocalLlmConfig:
     base_url: str
     model: str = ""
     api_key: str = "local"
+    temperature: Optional[float] = None
+    max_tokens: Optional[int] = None
 
 
 _local_llm_var: contextvars.ContextVar[Optional[LocalLlmConfig]] = contextvars.ContextVar(
@@ -51,7 +53,31 @@ def extract_local_llm_config(headers: Any) -> Optional[LocalLlmConfig]:
     base_url = normalize_base_url(raw_url)
     model = (headers.get("x-local-llm-model") or "").strip()[:128]
     api_key = (headers.get("x-local-llm-key") or "").strip()[:256] or "local"
-    return LocalLlmConfig(base_url=base_url, model=model, api_key=api_key)
+    temperature: Optional[float] = None
+    raw_temp = (headers.get("x-local-llm-temperature") or "").strip()
+    if raw_temp:
+        try:
+            parsed_temp = float(raw_temp)
+            if 0.0 <= parsed_temp <= 2.0:
+                temperature = parsed_temp
+        except ValueError:
+            pass
+    max_tokens: Optional[int] = None
+    raw_max = (headers.get("x-local-llm-max-tokens") or "").strip()
+    if raw_max:
+        try:
+            parsed_max = int(raw_max)
+            if parsed_max > 0:
+                max_tokens = parsed_max
+        except ValueError:
+            pass
+    return LocalLlmConfig(
+        base_url=base_url,
+        model=model,
+        api_key=api_key,
+        temperature=temperature,
+        max_tokens=max_tokens,
+    )
 
 
 def get_active_local_llm() -> Optional[LocalLlmConfig]:
@@ -101,6 +127,17 @@ def _resolve_model(config: LocalLlmConfig) -> str:
     return "local-model"
 
 
+def _pick_temperature(config: LocalLlmConfig, messages: List[Dict[str, Any]]) -> float:
+    if config.temperature is not None:
+        return config.temperature
+    sys_text = ""
+    if messages and messages[0].get("role") == "system":
+        sys_text = str(messages[0].get("content") or "").lower()
+    if "principal software engineer" in sys_text or "shifts assistant" in sys_text:
+        return 0.4
+    return 0.65
+
+
 def call_local_llm(
     config: LocalLlmConfig,
     messages: List[Dict[str, Any]],
@@ -108,15 +145,16 @@ def call_local_llm(
     tools: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     model = _resolve_model(config)
+    effective_max = config.max_tokens if config.max_tokens is not None else max_output_tokens
     payload: Dict[str, Any] = {
         "model": model,
         "messages": messages,
-        "temperature": 0.7,
-        "top_p": 0.9,
+        "temperature": _pick_temperature(config, messages),
+        "top_p": 0.92,
         "stream": False,
     }
-    if max_output_tokens is not None and max_output_tokens > 0:
-        payload["max_tokens"] = max_output_tokens
+    if effective_max is not None and effective_max > 0:
+        payload["max_tokens"] = effective_max
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
@@ -144,15 +182,16 @@ def stream_local_llm(
     tools: Optional[List[Dict[str, Any]]] = None,
 ) -> Iterator[Dict[str, Any]]:
     model = _resolve_model(config)
+    effective_max = config.max_tokens if config.max_tokens is not None else max_output_tokens
     payload: Dict[str, Any] = {
         "model": model,
         "messages": messages,
-        "temperature": 0.7,
-        "top_p": 0.9,
+        "temperature": _pick_temperature(config, messages),
+        "top_p": 0.92,
         "stream": True,
     }
-    if max_output_tokens is not None and max_output_tokens > 0:
-        payload["max_tokens"] = max_output_tokens
+    if effective_max is not None and effective_max > 0:
+        payload["max_tokens"] = effective_max
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"

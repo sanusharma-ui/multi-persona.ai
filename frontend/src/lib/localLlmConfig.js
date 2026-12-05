@@ -7,6 +7,8 @@ export const DEFAULT_LOCAL_LLM_CONFIG = {
   baseUrl: "",
   model: "",
   apiKey: "",
+  maxTokens: "",
+  temperature: "",
 };
 
 export function readLocalLlmConfig() {
@@ -19,6 +21,8 @@ export function readLocalLlmConfig() {
       baseUrl: typeof parsed?.baseUrl === "string" ? parsed.baseUrl : "",
       model: typeof parsed?.model === "string" ? parsed.model : "",
       apiKey: typeof parsed?.apiKey === "string" ? parsed.apiKey : "",
+      maxTokens: typeof parsed?.maxTokens === "string" ? parsed.maxTokens : "",
+      temperature: typeof parsed?.temperature === "string" ? parsed.temperature : "",
     };
   } catch {
     return { ...DEFAULT_LOCAL_LLM_CONFIG };
@@ -31,6 +35,8 @@ export function writeLocalLlmConfig(config) {
     baseUrl: String(config?.baseUrl || "").trim(),
     model: String(config?.model || "").trim(),
     apiKey: String(config?.apiKey || "").trim(),
+    maxTokens: String(config?.maxTokens || "").trim(),
+    temperature: String(config?.temperature || "").trim(),
   };
   writePreference(STORAGE_KEY, JSON.stringify(normalized));
   return normalized;
@@ -42,7 +48,11 @@ export function localLlmHeaders(config) {
   const headers = { "x-local-llm-url": url };
   const model = String(config?.model || "").trim();
   const apiKey = String(config?.apiKey || "").trim();
+  const maxTokens = String(config?.maxTokens || "").trim();
+  const temperature = String(config?.temperature || "").trim();
   if (model) headers["x-local-llm-model"] = model;
   if (apiKey) headers["x-local-llm-key"] = apiKey;
+  if (maxTokens) headers["x-local-llm-max-tokens"] = maxTokens;
+  if (temperature) headers["x-local-llm-temperature"] = temperature;
   return headers;
 }

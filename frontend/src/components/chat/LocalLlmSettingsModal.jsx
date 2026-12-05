@@ -13,6 +13,8 @@ export default function LocalLlmSettingsModal({
   const [baseUrl, setBaseUrl] = useState(config?.baseUrl || "");
   const [model, setModel] = useState(config?.model || "");
   const [apiKey, setApiKey] = useState(config?.apiKey || "");
+  const [maxTokens, setMaxTokens] = useState(config?.maxTokens || "");
+  const [temperature, setTemperature] = useState(config?.temperature || "");
   const [testing, setTesting] = useState(false);
   const [status, setStatus] = useState(null);
 
@@ -68,7 +70,14 @@ export default function LocalLlmSettingsModal({
       setStatus({ ok: false, text: "Enter a URL before enabling Local LLM." });
       return;
     }
-    onSave({ enabled, baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() });
+    onSave({
+      enabled,
+      baseUrl: baseUrl.trim(),
+      model: model.trim(),
+      apiKey: apiKey.trim(),
+      maxTokens: maxTokens.trim(),
+      temperature: temperature.trim(),
+    });
     onClose();
   };
 
@@ -143,6 +152,44 @@ export default function LocalLlmSettingsModal({
             placeholder="Leave blank if your endpoint has no auth"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
+          />
+        </div>
+
+        <div className="local-llm-field">
+          <label htmlFor="local-llm-max-tokens">Max Output Tokens (optional — set 16384 if Colab cuts off code)</label>
+          <input
+            id="local-llm-max-tokens"
+            type="number"
+            min="256"
+            placeholder="Blank = server default (or pick 16384 / 32768)"
+            value={maxTokens}
+            onChange={(e) => setMaxTokens(e.target.value)}
+          />
+          <div className="local-llm-models" style={{ marginTop: "6px" }}>
+            {[["", "Auto"], ["8192", "8192"], ["16384", "16384"], ["32768", "32768"]].map(([val, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="local-llm-model-chip"
+                onClick={() => setMaxTokens(val)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="local-llm-field">
+          <label htmlFor="local-llm-temp">Temperature (optional — auto uses 0.4 for sharp coding)</label>
+          <input
+            id="local-llm-temp"
+            type="number"
+            step="0.1"
+            min="0"
+            max="2"
+            placeholder="Blank = Auto (0.4 code / 0.65 chat)"
+            value={temperature}
+            onChange={(e) => setTemperature(e.target.value)}
           />
         </div>
 
