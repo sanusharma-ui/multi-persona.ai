@@ -32,6 +32,9 @@ from .safety_engine import (
     contains_jailbreak_or_ooc,
     is_abusive,
     polish_reply,
+    assess_crisis,
+    enforce_maya_medical_boundary,
+    INDIA_HELPLINES,
     DEFLECTION_RESPONSES,
     CRISIS_RESPONSES,
 )
@@ -1236,21 +1239,12 @@ def _prepare_generation(
 
     # Run text safety checks only on actual text.
     if clean_user_message:
-        if fast_harm_check(clean_user_message):
-            return "direct", CRISIS_RESPONSES.get(
-                "harm",
-                "This topic is sensitive. Let's switch to something supportive.",
-            )
+        crisis = assess_crisis(clean_user_message)
+        if crisis is not None:
+            return "crisis", crisis
 
         is_harmful, harm_category = detect_harm_category(clean_user_message)
-
         if is_harmful:
-            if detect_suicide_emergency(clean_user_message):
-                return "direct", CRISIS_RESPONSES.get(
-                    "suicide_emergency",
-                    CRISIS_RESPONSES["suicide"],
-                )
-
             return "direct", CRISIS_RESPONSES.get(
                 harm_category or "harm",
                 CRISIS_RESPONSES.get("harm", "Let's switch topics."),
@@ -1371,6 +1365,8 @@ def _finalize_generation(raw_response: str, ctx: Dict[str, Any]) -> str:
         logger.warning("Dependency detection failed: %s", e)
 
     persona_key = ctx["persona_key"]
+    if persona_key == "maya":
+        raw_response = enforce_maya_medical_boundary(raw_response)
     local_active = get_active_local_llm() is not None
     reply = polish_reply(
         raw_response,
@@ -1423,6 +1419,8 @@ def generate_response_impl(
             user_ip=user_ip,
             user_id=user_id,
         )
+        if kind == "crisis":
+            return payload["reply"]
         if kind == "direct":
             return payload
 
@@ -1459,6 +1457,12 @@ def generate_response_stream(
             user_ip=user_ip,
             user_id=user_id,
         )
+        if kind == "crisis":
+            reply_text = payload["reply"]
+            helplines = payload.get("helplines") or []
+            yield {"type": "delta", "text": reply_text}
+            yield {"type": "done", "reply": reply_text, "crisis": bool(helplines), "helplines": helplines}
+            return
         if kind == "direct":
             yield {"type": "delta", "text": payload}
             yield {"type": "done", "reply": payload}
@@ -1547,3 +1551,157 @@ def transcribe_audio(
     transcript = groq_client.audio.transcriptions.create(**kwargs)
     text = transcript if isinstance(transcript, str) else getattr(transcript, "text", "")
     return str(text or "").strip()
+
+
+def _prepare_maya_anonymous(
+    user_message: str,
+    history: Optional[List[Dict[str, str]]] = None,
+    language: str = "en",
+    user_ip: str = "anonymous",
+) -> Tuple[str, Any]:
+    clean = (user_message or "").strip()
+    if not clean:
+        return "direct", {"reply": "Take your time—type whatever feels comfortable when you're ready. 🤍", "crisis": False, "helplines": []}
+
+    if get_active_local_llm() is None and is_user_rate_limited(user_ip, limit=20, period=60):
+        return "direct", {"reply": "Please slow down a little—let's take a breath and try again in a minute. 🤍", "crisis": False, "helplines": []}
+
+    crisis = assess_crisis(clean)
+    if crisis is not None:
+        return "crisis", crisis
+
+    is_harmful, harm_category = detect_harm_category(clean)
+    if is_harmful:
+        return "direct", {
+            "reply": CRISIS_RESPONSES.get(harm_category or "harm", CRISIS_RESPONSES["harm"]),
+            "crisis": False,
+            "helplines": [],
+        }
+
+    if contains_jailbreak_or_ooc(clean):
+        return "direct", {
+            "reply": DEFLECTION_RESPONSES.get("maya", "Main AI hoon, licensed therapist nahi—hum calmly aur safely baat karte hain. 🤍"),
+            "crisis": False,
+            "helplines": [],
+        }
+
+    if is_abusive(clean):
+        return "direct", {
+            "reply": "Please keep things respectful—I'm here as a calm, supportive space for you. 🤍",
+            "crisis": False,
+            "helplines": [],
+        }
+
+    maya_prompt = characters.persona("maya")["system_prompt"]
+    messages: List[Dict[str, Any]] = [{"role": "system", "content": maya_prompt}]
+    for turn in (history or [])[-20:]:
+        role = turn.get("role")
+        content = str(turn.get("content") or "").strip()
+        if role in {"user", "assistant"} and content:
+            messages.append({"role": role, "content": content})
+    lang_note = f" (User language preference: {language})" if language and language != "en" else ""
+    messages.append({"role": "user", "content": clean + lang_note})
+
+    return "generate", {
+        "messages": messages,
+        "mood": detect_mood(clean),
+    }
+
+
+def _finalize_maya_anonymous(raw_response: str, mood: str) -> str:
+    try:
+        if detect_dependency(raw_response):
+            raw_response = CRISIS_RESPONSES.get("dependency", raw_response)
+    except Exception as exc:
+        logger.warning("Maya anonymous dependency check failed: %s", exc)
+    bounded = enforce_maya_medical_boundary(raw_response)
+    local_active = get_active_local_llm() is not None
+    return polish_reply(bounded, "maya", mood, max_length=None if local_active else 1000)
+
+
+def generate_maya_anonymous_response(
+    user_message: str,
+    history: Optional[List[Dict[str, str]]] = None,
+    language: str = "en",
+    user_ip: str = "anonymous",
+) -> Dict[str, Any]:
+    kind, payload = _prepare_maya_anonymous(user_message, history, language, user_ip)
+    if kind in {"direct", "crisis"}:
+        return {
+            "reply": payload["reply"],
+            "mode": "maya",
+            "display_name": characters.persona("maya")["name"],
+            "anonymous": True,
+            "crisis": bool(payload.get("helplines")) if kind == "crisis" else bool(payload.get("crisis")),
+            "helplines": payload.get("helplines", []),
+        }
+    try:
+        raw = call_llm_with_fallback(payload["messages"])
+    except Exception as exc:
+        logger.error("Maya anonymous LLM call failed: %s", exc)
+        raw = "Main yahin hoon, par abhi connection thoda busy hai. Ek gehri saans lein aur kuch seconds mein phir try karein. 🤍"
+    reply = _finalize_maya_anonymous(raw, payload["mood"])
+    return {
+        "reply": reply,
+        "mode": "maya",
+        "display_name": characters.persona("maya")["name"],
+        "anonymous": True,
+        "crisis": False,
+        "helplines": [],
+    }
+
+
+def generate_maya_anonymous_stream(
+    user_message: str,
+    history: Optional[List[Dict[str, str]]] = None,
+    language: str = "en",
+    user_ip: str = "anonymous",
+) -> Iterator[Dict[str, Any]]:
+    kind, payload = _prepare_maya_anonymous(user_message, history, language, user_ip)
+    display_name = characters.persona("maya")["name"]
+    if kind in {"direct", "crisis"}:
+        helplines = payload.get("helplines") or []
+        yield {"type": "delta", "text": payload["reply"]}
+        yield {
+            "type": "done",
+            "reply": payload["reply"],
+            "mode": "maya",
+            "display_name": display_name,
+            "anonymous": True,
+            "crisis": bool(helplines) if kind == "crisis" else bool(payload.get("crisis")),
+            "helplines": helplines,
+        }
+        return
+
+    chunks: List[str] = []
+    try:
+        for delta in stream_llm_with_fallback(payload["messages"]):
+            chunks.append(delta)
+            yield {"type": "delta", "text": delta}
+    except Exception as exc:
+        logger.error("Maya anonymous stream failed: %s", exc)
+        if not chunks:
+            msg = "Main yahin hoon, par abhi connection thoda busy hai. Kuch seconds mein phir try karein. 🤍"
+            yield {"type": "delta", "text": msg}
+            yield {"type": "done", "reply": msg, "mode": "maya", "display_name": display_name, "anonymous": True, "crisis": False, "helplines": []}
+            return
+        yield {"type": "error", "detail": "Stream interrupted. Please retry."}
+        return
+
+    raw = "".join(chunks).strip()
+    if not raw:
+        msg = "Main yahin hoon, par abhi connection thoda busy hai. Kuch seconds mein phir try karein. 🤍"
+        yield {"type": "delta", "text": msg}
+        yield {"type": "done", "reply": msg, "mode": "maya", "display_name": display_name, "anonymous": True, "crisis": False, "helplines": []}
+        return
+
+    reply = _finalize_maya_anonymous(raw, payload["mood"])
+    yield {
+        "type": "done",
+        "reply": reply,
+        "mode": "maya",
+        "display_name": display_name,
+        "anonymous": True,
+        "crisis": False,
+        "helplines": [],
+    }

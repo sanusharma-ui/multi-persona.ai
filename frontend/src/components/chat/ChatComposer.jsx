@@ -3,6 +3,8 @@ import { getAccessToken } from "../../lib/auth";
 
 export default function ChatComposer({
   isAssistant,
+  isAnonymousMaya = false,
+  selectedPersona,
   composerError,
   setComposerError,
   storageError,
@@ -204,7 +206,7 @@ export default function ChatComposer({
 
       {/* Quick Actions Bar */}
       <div className="quick-actions">
-        {!isAssistant && (
+        {!isAssistant && !isAnonymousMaya && selectedPersona !== "maya" && (
           <button
             className={`quick-btn council-toggle ${isCouncilMode ? "active" : ""}`}
             onClick={() => setIsCouncilMode((value) => !value)}
@@ -277,24 +279,26 @@ export default function ChatComposer({
 
         <div className="composer-row">
           {/* Image Upload Button */}
-          <label
-            className={`icon-btn file-btn ${isCouncilMode ? "disabled" : ""}`}
-            title={isCouncilMode ? "Turn off Council to attach an image" : "Attach image"}
-          >
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/gif,image/webp"
-              onChange={handleImageUpload}
-              disabled={loading || isStreaming || isCouncilMode}
-              aria-label="Attach image"
-            />
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-            </svg>
-          </label>
+          {!isAnonymousMaya && (
+            <label
+              className={`icon-btn file-btn ${isCouncilMode ? "disabled" : ""}`}
+              title={isCouncilMode ? "Turn off Council to attach an image" : "Attach image"}
+            >
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={handleImageUpload}
+                disabled={loading || isStreaming || isCouncilMode}
+                aria-label="Attach image"
+              />
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+              </svg>
+            </label>
+          )}
 
           {/* Voice Input (Speech-to-Text) Button */}
-          {speechSupported && (
+          {speechSupported && !isAnonymousMaya && (
             <button
               type="button"
               className={`icon-btn mic-btn ${isListening ? "active-listening" : ""}`}
@@ -329,7 +333,7 @@ export default function ChatComposer({
                 : isListening
                 ? "Listening... speak now"
                 : isCouncilMode
-                ? "Ask the Council (Neo, Rishi & Nyra)..."
+                ? "Ask the Council (Neo, Pulse & Nyra)..."
                 : `Message ${shortName}...`
             }
             disabled={loading || isStreaming}

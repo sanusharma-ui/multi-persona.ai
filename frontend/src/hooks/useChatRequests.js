@@ -6,7 +6,16 @@ import { getAccessToken, supabase } from "../lib/auth";
 import { assistantContext } from "../lib/assistantContext";
 import { localLlmHeaders } from "../lib/localLlmConfig";
 
-export default function useChatRequests({ history, backendUrl, userId, language, localLlmConfig }) {
+function buildMayaHistory(messages, retryId = null) {
+  const end = retryId ? messages.findIndex((m) => m.id === retryId) : messages.length;
+  return messages
+    .slice(0, Math.max(0, end))
+    .filter((m) => (m.role === "user" || (m.role === "assistant" && m.persona === "maya")) && !m.failed && !m.stopped && !m.pending && !m.isTyping && m.content)
+    .slice(-20)
+    .map((m) => ({ role: m.role, content: m.content }));
+}
+
+export default function useChatRequests({ history, backendUrl, userId, isAnonymousMaya = false, language, localLlmConfig }) {
   const [loading, setLoading] = useState(false);
   const activeRequest = useRef(null);
   const stop = () => {
@@ -52,16 +61,26 @@ export default function useChatRequests({ history, backendUrl, userId, language,
         if (controller.signal.aborted) cancelMember();
         const timer = localLlmEnabled ? null : setTimeout(cancelMember, 120000);
         try {
-          const token = await getAccessToken(userId);
-          if (activeRequest.current !== controller) return;
           const headers = {
-            Authorization: `Bearer ${token}`,
-            "x-conversation-id": context,
             ...localLlmHeaders(localLlmConfig),
           };
+          if (!isAnonymousMaya) {
+            const token = await getAccessToken(userId);
+            if (activeRequest.current !== controller) return;
+            headers.Authorization = `Bearer ${token}`;
+            headers["x-conversation-id"] = context;
+          }
           let body;
           let path;
-          if (preview) {
+          if (isAnonymousMaya) {
+            headers["Content-Type"] = "application/json";
+            body = JSON.stringify({
+              message: text,
+              language,
+              history: buildMayaHistory(history.messages, retryId),
+            });
+            path = "/maya/anonymous/chat/stream";
+          } else if (preview) {
             const blob = await (await fetch(preview)).blob();
             body = new FormData();
             body.append("file", blob, "image");
@@ -77,7 +96,7 @@ export default function useChatRequests({ history, backendUrl, userId, language,
           headers["Accept"] = "text/event-stream, application/json";
           const response = await fetch(backendUrl + path, { method: "POST", headers, body, signal: memberController.signal });
           if (activeRequest.current !== controller) return;
-          if (response.status === 401) {
+          if (response.status === 401 && !isAnonymousMaya) {
             clearTimeout(timer);
             // A revoked session must return to login, including sessions in other tabs.
             await supabase.auth.signOut({ scope: "local" });
@@ -91,6 +110,9 @@ export default function useChatRequests({ history, backendUrl, userId, language,
 
           const contentType = response.headers.get("content-type") || "";
           let finalContent = "";
+          let crisisMeta = { crisis: false, helplines: [] };
+          const isCalmMaya = reply.persona === "maya";
+
           if (contentType.includes("text/event-stream")) {
             const toolLabels = {
               web_search: "Searching the web…",
@@ -107,28 +129,63 @@ export default function useChatRequests({ history, backendUrl, userId, language,
                   ? { ...m, content: label } : m), { persist: false });
               },
               onDelta: (_delta, accumulated) => {
-                if (activeRequest.current !== controller) return;
+                if (activeRequest.current !== controller || isCalmMaya) return;
                 history.setMessages((prev) => prev.map((m) => m.id === reply.id
                   ? { ...m, pending: false, isTyping: true, failed: false, content: accumulated } : m), { persist: false });
               },
+              onDone: (_replyText, event) => {
+                if (event?.crisis) {
+                  crisisMeta = {
+                    crisis: true,
+                    helplines: Array.isArray(event.helplines) ? event.helplines : [],
+                  };
+                }
+              },
             });
             clearTimeout(timer);
+            if (isCalmMaya && finalContent) {
+              // Brief thoughtful pause + calm typing cadence for Maya
+              await new Promise((resolve) => setTimeout(resolve, 420));
+              if (activeRequest.current !== controller || memberController.signal.aborted) return;
+              await revealResponse(finalContent, memberController.signal, (content) => {
+                if (activeRequest.current !== controller) return;
+                history.setMessages((prev) => prev.map((m) => m.id === reply.id
+                  ? { ...m, pending: false, isTyping: true, failed: false, content } : m), { persist: false });
+              }, { wordDelayMs: 42, spaceDelayMs: 12 });
+            }
           } else {
             const data = await response.json().catch(() => ({}));
             clearTimeout(timer);
             if (!data.reply) throw new Error("No response received. Please retry.");
             finalContent = String(data.reply);
-            if (!isAssistant) await revealResponse(finalContent, memberController.signal, (content) => {
-              if (activeRequest.current !== controller) return;
-              history.setMessages((prev) => prev.map((m) => m.id === reply.id
-                ? { ...m, pending: false, isTyping: true, failed: false, content } : m), { persist: false });
-            });
+            if (data.crisis) {
+              crisisMeta = {
+                crisis: true,
+                helplines: Array.isArray(data.helplines) ? data.helplines : [],
+              };
+            }
+            if (!isAssistant) {
+              await revealResponse(finalContent, memberController.signal, (content) => {
+                if (activeRequest.current !== controller) return;
+                history.setMessages((prev) => prev.map((m) => m.id === reply.id
+                  ? { ...m, pending: false, isTyping: true, failed: false, content } : m), { persist: false });
+              }, isCalmMaya ? { wordDelayMs: 42, spaceDelayMs: 12 } : undefined);
+            }
           }
 
           if (activeRequest.current !== controller) return;
           if (memberController.signal.aborted) throw new DOMException("Response timed out", "AbortError");
           history.setMessages((prev) => prev.map((m) => m.id === reply.id
-            ? { ...m, pending: false, isTyping: false, failed: false, content: finalContent } : m));
+            ? {
+                ...m,
+                pending: false,
+                isTyping: false,
+                failed: false,
+                content: finalContent,
+                crisis: crisisMeta.crisis,
+                helplines: crisisMeta.helplines,
+              }
+            : m));
         } catch (error) {
           if (activeRequest.current !== controller) return;
           const content = error.name === "AbortError"

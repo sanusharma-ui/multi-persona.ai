@@ -1,0 +1,581 @@
+/* =========================================================
+   MAYA WELLNESS, CRISIS SUPPORT & CALM UX
+   ========================================================= */
+
+.maya-disclaimer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line));
+  background: color-mix(in srgb, var(--brand-light) 55%, var(--surface));
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.maya-disclaimer-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+}
+
+.maya-disclaimer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.maya-soft-btn,
+.maya-primary-btn {
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: transform 0.16s ease, opacity 0.16s ease, background 0.16s ease;
+}
+
+.maya-soft-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.maya-soft-btn:hover {
+  border-color: var(--brand);
+}
+
+.maya-primary-btn {
+  border: 0;
+  background: var(--brand);
+  color: #fff;
+}
+.maya-primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Crisis Support Card (Calm, Grounding — never harsh) */
+.maya-crisis-card {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #d97706 30%, var(--line));
+  background: color-mix(in srgb, #fef3c7 38%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dark .maya-crisis-card {
+  background: color-mix(in srgb, #78350f 24%, var(--surface));
+  border-color: color-mix(in srgb, #fbbf24 30%, var(--line));
+}
+
+.maya-crisis-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.maya-crisis-head h4 {
+  font-size: 0.96rem;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.maya-crisis-note {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.maya-helpline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.maya-helpline-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.maya-helpline-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.78rem;
+}
+.maya-helpline-info small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.maya-helpline-call {
+  flex-shrink: 0;
+  text-decoration: none;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+}
+
+/* Wellness Drawer Dialog */
+.maya-drawer {
+  margin: auto;
+  width: min(860px, calc(100vw - 24px));
+  max-height: min(88vh, 780px);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+
+.maya-drawer::backdrop {
+  background: rgba(15, 23, 20, 0.45);
+  backdrop-filter: blur(6px);
+}
+
+.maya-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.maya-drawer-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--brand);
+}
+
+.maya-drawer-head h2 {
+  font-size: 1.15rem;
+  margin-top: 2px;
+}
+
+.maya-drawer-disclaimer {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.maya-close-btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.maya-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.maya-tab-btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.maya-tab-btn.active {
+  background: var(--brand-light);
+  border-color: var(--brand);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.maya-drawer-body {
+  padding: 18px 22px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.maya-section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.maya-panel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--bg) 50%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.maya-panel h3 {
+  font-size: 0.96rem;
+}
+
+.maya-muted {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Box Breathing Circle */
+.maya-breath-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px 0;
+}
+
+.maya-breath-circle {
+  width: 146px;
+  height: 146px;
+  border-radius: 999px;
+  border: 2px solid var(--brand);
+  background: radial-gradient(circle, var(--brand-light) 0%, transparent 72%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 3.8s ease-in-out, box-shadow 3.8s ease-in-out;
+}
+
+.maya-breath-circle.inhale,
+.maya-breath-circle.hold-full {
+  transform: scale(1.18);
+  box-shadow: 0 0 28px var(--brand-glow);
+}
+
+.maya-breath-circle.exhale,
+.maya-breath-circle.hold-empty,
+.maya-breath-circle.idle {
+  transform: scale(0.94);
+}
+
+.maya-breath-circle span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.maya-breath-circle strong {
+  font-size: 1.25rem;
+}
+
+/* Checklists, Forms, Prompts */
+.maya-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.maya-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.maya-check-item.done {
+  opacity: 0.68;
+  text-decoration: line-through;
+}
+
+.maya-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.maya-form-stack label,
+.maya-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.maya-panel textarea,
+.maya-panel select {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.maya-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.maya-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Mood Picker & Weekly SVG Graph */
+.maya-mood-picker {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.maya-mood-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.maya-mood-chip.active {
+  border-color: var(--brand);
+  background: var(--brand-light);
+}
+
+.maya-mood-chip span {
+  font-size: 1.2rem;
+}
+.maya-mood-chip small {
+  font-size: 0.7rem;
+}
+
+.maya-mood-graph-wrap {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--surface);
+}
+
+.maya-mood-graph-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.maya-mood-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.maya-grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.maya-mood-line {
+  stroke: var(--brand);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.maya-mood-dot {
+  fill: var(--brand);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.maya-mood-xlabel {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.maya-pill-tag {
+  align-self: flex-start;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-light);
+  color: var(--brand);
+}
+
+.maya-step-list {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.81rem;
+  line-height: 1.45;
+}
+
+.maya-prompt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.maya-prompt-btn {
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.maya-prompt-btn:hover {
+  border-color: var(--brand);
+}
+
+.maya-prompt-btn small {
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.maya-saved-list {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.maya-saved-list h4 {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.maya-saved-item {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.78rem;
+}
+
+.maya-saved-item small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.maya-drawer-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  font-size: 0.74rem;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.maya-text-danger {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Auth screen anonymous Maya button */
+.auth-anonymous-maya {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+.auth-anonymous-btn {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(110, 231, 183, 0.35);
+  background: rgba(20, 184, 166, 0.12);
+  color: inherit;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.auth-anonymous-btn:hover {
+  background: rgba(20, 184, 166, 0.22);
+  border-color: rgba(110, 231, 183, 0.6);
+}
+
+.auth-anonymous-hint {
+  font-size: 0.74rem;
+  opacity: 0.75;
+}

@@ -73,20 +73,21 @@
   --ambient-2: rgba(129, 140, 248, 0.12);
 }
 
-/* 2. Maya (Therapist) */
+/* 2. Maya (Therapist — soft calming sage & warm mist) */
 .persona-maya {
-  --bg-persona: #f3fbfa;
-  --brand: #14b8a6;
-  --brand-light: rgba(20, 184, 166, 0.14);
-  --brand-hover: #0d9488;
-  --brand-glow: rgba(20, 184, 166, 0.28);
-  --ambient-1: rgba(20, 184, 166, 0.12);
-  --ambient-2: rgba(6, 182, 212, 0.06);
+  --bg-persona: #f4f9f6;
+  --brand: #3d8b74;
+  --brand-light: rgba(61, 139, 116, 0.13);
+  --brand-hover: #2f725e;
+  --brand-glow: rgba(61, 139, 116, 0.20);
+  --ambient-1: rgba(61, 139, 116, 0.09);
+  --ambient-2: rgba(134, 200, 178, 0.08);
 }
 .dark.persona-maya, .dark .persona-maya {
-  --bg-persona: #071316;
-  --ambient-1: rgba(20, 184, 166, 0.22);
-  --ambient-2: rgba(6, 182, 212, 0.14);
+  --bg-persona: #0a1411;
+  --brand: #6ee7b7;
+  --ambient-1: rgba(52, 211, 153, 0.16);
+  --ambient-2: rgba(20, 184, 166, 0.10);
 }
 
 /* 3. Zenith (Study Tutor) */

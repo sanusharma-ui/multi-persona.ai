@@ -8,9 +8,9 @@ import { ASSISTANT_INPUT_LIMIT } from "../lib/assistantContext";
 import { readLocalLlmConfig, writeLocalLlmConfig } from "../lib/localLlmConfig";
 import { speakText, stopSpeaking } from "../lib/speech";
 
-export default function useChatController(userId) {
+export default function useChatController(userId, { isAnonymousMaya = false } = {}) {
   const [hasAgreed, setHasAgreed] = useState(
-    () => readPreference("ai-agreement-accepted") === "true",
+    () => isAnonymousMaya || readPreference("ai-agreement-accepted") === "true",
   );
   const history = useConversations(userId);
   const { messages } = history;
@@ -23,17 +23,17 @@ export default function useChatController(userId) {
   const [isDarkMode, setIsDarkMode] = useState(
     () => readPreference("darkMode") === "true",
   );
-  const isAssistant = history.active.mode === "assistant";
-  const selectedPersona = isAssistant ? "assistant" : history.active.persona;
+  const isAssistant = !isAnonymousMaya && history.active.mode === "assistant";
+  const selectedPersona = isAnonymousMaya ? "maya" : isAssistant ? "assistant" : history.active.persona;
   const setSelectedPersona = history.setPersona;
   const [personaList, setPersonaList] = useState({});
 
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState(null);
   const [councilEnabled, setIsCouncilMode] = useState(false);
-  const isCouncilMode = !isAssistant && councilEnabled;
+  const isCouncilMode = !isAssistant && !isAnonymousMaya && selectedPersona !== "maya" && councilEnabled;
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(
-    () => readPreference("shifts-onboarding-complete") !== "true",
+    () => !isAnonymousMaya && readPreference("shifts-onboarding-complete") !== "true",
   );
 
   const uploadVersion = useRef(0);
@@ -47,7 +47,7 @@ export default function useChatController(userId) {
   const saveLocalLlmConfig = useCallback((nextConfig) => {
     setLocalLlmConfig(writeLocalLlmConfig(nextConfig));
   }, []);
-  const requests = useChatRequests({ history, backendUrl, userId, language: selectedLanguage, localLlmConfig });
+  const requests = useChatRequests({ history, backendUrl, userId, isAnonymousMaya, language: selectedLanguage, localLlmConfig });
   const { loading } = requests;
   const isStreaming = messages.some((message) => message.isTyping);
   const currentPersonaName = isAssistant ? "Assistant" : personaList[selectedPersona] || fallbackPersonaList[selectedPersona] || fallbackPersonaList.default;
@@ -82,8 +82,8 @@ export default function useChatController(userId) {
   }, [isDarkMode]);
 
   useEffect(() => {
-    if (selectedPersona !== "assistant") writePreference("selectedPersona", selectedPersona);
-  }, [selectedPersona]);
+    if (!isAnonymousMaya && selectedPersona !== "assistant") writePreference("selectedPersona", selectedPersona);
+  }, [isAnonymousMaya, selectedPersona]);
 
   useEffect(() => {
     writePreference("shifts-voice-mode", String(voiceMode));
@@ -151,6 +151,7 @@ export default function useChatController(userId) {
   };
 
   const switchMode = () => {
+    if (isAnonymousMaya) return;
     if (isAssistant) {
       changeConversation(() => history.resumeMode("personas", readPreference("selectedPersona") || "default"));
       return;
@@ -168,6 +169,7 @@ export default function useChatController(userId) {
   };
 
   const chooseShift = (key) => {
+    if (isAnonymousMaya) return;
     if (!isAssistant && key === selectedPersona) return;
     if (isAssistant) {
       if (!changeConversation(() => history.resumeMode("personas", key))) return;

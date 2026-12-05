@@ -66,7 +66,7 @@ const copy = {
   reset: ["Make it yours again.", "Choose a new password for your Shifts account.", "Save new password"],
 };
 
-export default function AuthScreen({ auth }) {
+export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
   const pageRef = useRef(null);
   const panelRef = useRef(null);
   const enterRef = useRef(null);
@@ -230,6 +230,16 @@ export default function AuthScreen({ auth }) {
           <button className="auth-enter-button" type="button" ref={enterRef} onClick={() => setEntered(true)}>
             Entre Shift
           </button>
+          {onEnterAnonymousMaya && (
+            <button
+              type="button"
+              className="auth-anonymous-btn"
+              style={{ marginTop: "12px", maxWidth: "320px" }}
+              onClick={onEnterAnonymousMaya}
+            >
+              🤍 Talk to Maya privately (No login)
+            </button>
+          )}
         </section>
 
         {portalOpen && <div className="auth-portal-stage">
@@ -396,6 +406,17 @@ export default function AuthScreen({ auth }) {
                   <button className="auth-link auth-resend" disabled={Boolean(busy) || unavailable} onClick={resend}>
                     {busy === "resend" ? "Sending…" : "Resend confirmation email"}
                   </button>
+                )}
+
+                {onEnterAnonymousMaya && (screen === "login" || screen === "signup") && (
+                  <div className="auth-anonymous-maya">
+                    <button type="button" className="auth-anonymous-btn" onClick={onEnterAnonymousMaya}>
+                      🤍 Continue anonymously with Maya
+                    </button>
+                    <span className="auth-anonymous-hint">
+                      No login needed · Calm space, breathing &amp; CBT tools
+                    </span>
+                  </div>
                 )}
 
                 <p className="auth-switch">

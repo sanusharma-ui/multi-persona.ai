@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import MarkdownMessage from "./MarkdownMessage";
 import EmptyHeroState from "./EmptyHeroState";
 import { PERSONA_BLURBS, personaAvatars, fallbackPersonaList } from "../../data/shifts";
+import { MAYA_DISCLAIMER } from "../../data/mayaWellness";
+import MayaCrisisCard from "../maya/MayaCrisisCard";
 import { speakText } from "../../lib/speech";
 
 function UserMessageItem({ message }) {
@@ -42,7 +44,7 @@ function UserMessageItem({ message }) {
   );
 }
 
-function AssistantMessageItem({ message, avatar, name, isAssistant, loading, retryMessage }) {
+function AssistantMessageItem({ message, avatar, name, isAssistant, loading, retryMessage, onOpenMayaTools }) {
   const [copied, setCopied] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [reaction, setReaction] = useState(null);
@@ -108,7 +110,15 @@ function AssistantMessageItem({ message, avatar, name, isAssistant, loading, ret
               <span className="streaming-cursor" aria-hidden="true" />
             </div>
           ) : (
-            <MarkdownMessage message={message.content} />
+            <>
+              <MarkdownMessage message={message.content} />
+              {message.crisis && (
+                <MayaCrisisCard
+                  helplines={message.helplines}
+                  onOpenBreathing={onOpenMayaTools ? () => onOpenMayaTools("breathe") : undefined}
+                />
+              )}
+            </>
           )}
 
           {/* Interactive Message Actions Bar */}
@@ -194,6 +204,7 @@ function AssistantMessageItem({ message, avatar, name, isAssistant, loading, ret
 
 export default function ChatMessages({
   isAssistant,
+  isAnonymousMaya = false,
   messages,
   conversationId,
   selectedPersona,
@@ -204,6 +215,7 @@ export default function ChatMessages({
   loading,
   onExplore,
   chooseShift,
+  onOpenMayaTools,
   sendMessage,
   retryMessage,
 }) {
@@ -231,7 +243,26 @@ export default function ChatMessages({
           followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
         }}
       >
-        {Boolean(messages.length && PERSONA_BLURBS[selectedPersona]) && (
+        {selectedPersona === "maya" && (
+          <div className="maya-disclaimer-bar" role="note">
+            <div className="maya-disclaimer-copy">
+              <span aria-hidden="true">🤍</span>
+              <span>{MAYA_DISCLAIMER}</span>
+            </div>
+            {onOpenMayaTools && (
+              <div className="maya-disclaimer-actions">
+                <button type="button" className="maya-soft-btn" onClick={() => onOpenMayaTools("breathe")}>
+                  🌿 Wellness Tools
+                </button>
+                <button type="button" className="maya-soft-btn" onClick={() => onOpenMayaTools("help")}>
+                  📞 Helplines
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {Boolean(messages.length && PERSONA_BLURBS[selectedPersona] && !isAnonymousMaya) && (
           <div className="persona-banner">
             <span className="banner-dot" />
             <span>{PERSONA_BLURBS[selectedPersona]}</span>
@@ -249,12 +280,14 @@ export default function ChatMessages({
         {!messages.length && (
           <EmptyHeroState
             isAssistant={isAssistant}
+            isAnonymousMaya={isAnonymousMaya}
             selectedPersona={selectedPersona}
             currentAvatar={currentAvatar}
             currentPersonaName={currentPersonaName}
             personaList={personaList}
             onExplore={onExplore}
             chooseShift={chooseShift}
+            onOpenMayaTools={onOpenMayaTools}
             sendMessage={sendMessage}
           />
         )}
@@ -286,6 +319,7 @@ export default function ChatMessages({
                   isAssistant={isAssistant}
                   loading={loading}
                   retryMessage={retryMessage}
+                  onOpenMayaTools={onOpenMayaTools}
                 />
               ) : (
                 <UserMessageItem message={message} />

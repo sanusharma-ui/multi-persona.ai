@@ -50,7 +50,17 @@ app.include_router(assistant_router)
 
 @app.middleware("http")
 async def require_account(request: Request, call_next):
-    if request.url.path not in {"/", "/health", "/modes/list", "/docs", "/docs/oauth2-redirect", "/openapi.json", "/redoc"}:
+    if request.url.path not in {
+        "/",
+        "/health",
+        "/modes/list",
+        "/maya/anonymous/chat",
+        "/maya/anonymous/chat/stream",
+        "/docs",
+        "/docs/oauth2-redirect",
+        "/openapi.json",
+        "/redoc",
+    }:
         try:
             request.state.user_id = await authenticate(request)
         except HTTPException as exc:
@@ -135,6 +145,17 @@ class LocalLlmTestRequest(BaseModel):
     base_url: str
     model: str = ""
     api_key: str = ""
+
+
+class MayaTurn(BaseModel):
+    role: str
+    content: str
+
+
+class MayaAnonymousRequest(BaseModel):
+    message: str
+    history: List[MayaTurn] = []
+    language: str = "en"
 
 
 @app.post("/local-llm/test")
@@ -482,3 +503,59 @@ async def audio_transcribe(
     except Exception as exc:
         traceback.print_exc()
         raise HTTPException(status_code=503, detail="Could not transcribe audio. Please retry.") from exc
+
+
+@app.post("/maya/anonymous/chat")
+def maya_anonymous_chat(payload: MayaAnonymousRequest, req: Request):
+    if not payload.message.strip():
+        raise HTTPException(status_code=400, detail="Empty message!")
+    if get_active_local_llm() is None and len(payload.message) > MAX_CHARS:
+        raise HTTPException(status_code=400, detail=f"Message too long! Max {MAX_CHARS} characters allowed.")
+    import backend.groq_handler as groq_handler
+
+    history = [
+        {"role": t.role, "content": t.content[:4000]}
+        for t in payload.history[-20:]
+        if t.role in {"user", "assistant"} and t.content.strip()
+    ]
+    return groq_handler.generate_maya_anonymous_response(
+        user_message=payload.message,
+        history=history,
+        language=payload.language,
+        user_ip=get_user_ip(req),
+    )
+
+
+@app.post("/maya/anonymous/chat/stream")
+def maya_anonymous_chat_stream(payload: MayaAnonymousRequest, req: Request):
+    if not payload.message.strip():
+        raise HTTPException(status_code=400, detail="Empty message!")
+    if get_active_local_llm() is None and len(payload.message) > MAX_CHARS:
+        raise HTTPException(status_code=400, detail=f"Message too long! Max {MAX_CHARS} characters allowed.")
+    local_cfg = get_active_local_llm()
+    user_ip = get_user_ip(req)
+    history = [
+        {"role": t.role, "content": t.content[:4000]}
+        for t in payload.history[-20:]
+        if t.role in {"user", "assistant"} and t.content.strip()
+    ]
+
+    def event_stream():
+        import backend.groq_handler as groq_handler
+
+        token = set_active_local_llm(local_cfg)
+        try:
+            for event in groq_handler.generate_maya_anonymous_stream(
+                user_message=payload.message,
+                history=history,
+                language=payload.language,
+                user_ip=user_ip,
+            ):
+                yield _sse_line(event)
+        except Exception:
+            traceback.print_exc()
+            yield _sse_line({"type": "error", "detail": "Could not generate a response. Please retry."})
+        finally:
+            reset_active_local_llm(token)
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream", headers=SSE_HEADERS)

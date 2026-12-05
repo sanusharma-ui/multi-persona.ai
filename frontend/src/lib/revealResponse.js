@@ -12,7 +12,7 @@ function pause(milliseconds, signal) {
   });
 }
 
-export async function revealResponse(text, signal, onProgress) {
+export async function revealResponse(text, signal, onProgress, { wordDelayMs = 20, spaceDelayMs = 5 } = {}) {
   if (signal.aborted) return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
     onProgress(text);
@@ -24,6 +24,6 @@ export async function revealResponse(text, signal, onProgress) {
     if (signal.aborted) return;
     visible += word;
     onProgress(visible);
-    await pause(word.trim() ? 20 : 5, signal);
+    await pause(word.trim() ? wordDelayMs : spaceDelayMs, signal);
   }
 }

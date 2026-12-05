@@ -140,12 +140,14 @@ function getHeroHeadline(isAssistant, personaKey) {
 
 export default function EmptyHeroState({
   isAssistant,
+  isAnonymousMaya = false,
   selectedPersona,
   currentAvatar,
   currentPersonaName,
   personaList,
   onExplore,
   chooseShift,
+  onOpenMayaTools,
   sendMessage,
 }) {
   const greeting = useMemo(() => getTimeGreeting(), []);
@@ -226,13 +228,38 @@ export default function EmptyHeroState({
         ))}
       </div>
 
-      {/* 6. Quick Shift Switcher Strip (Non-Assistant mode) */}
-      {!isAssistant && (
+      {/* 6. Maya Quick Wellness Bar OR Quick Shift Switcher Strip */}
+      {selectedPersona === "maya" && onOpenMayaTools && (
+        <div className="hero-quick-shifts">
+          <div className="quick-shifts-header">
+            <span className="quick-shifts-label">Calm Toolkit · Private in your browser</span>
+          </div>
+          <div className="quick-shifts-row">
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("breathe")}>
+              <span>🫁</span><span>Box Breathing &amp; 5-4-3-2-1</span>
+            </button>
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("cbt")}>
+              <span>🧠</span><span>CBT Thought Check</span>
+            </button>
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("mood")}>
+              <span>📊</span><span>Mood Tracker</span>
+            </button>
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("modules")}>
+              <span>🌿</span><span>Sleep &amp; Anxiety</span>
+            </button>
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("journal")}>
+              <span>✨</span><span>Gratitude</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isAssistant && !isAnonymousMaya && (
         <div className="hero-quick-shifts">
           <div className="quick-shifts-header">
             <span className="quick-shifts-label">Switch to another Shift</span>
             <button className="meet-shifts-link" onClick={onExplore}>
-              Meet all Shifts (17) <span>→</span>
+              Meet all Shifts (11) <span>→</span>
             </button>
           </div>
           <div className="quick-shifts-row">

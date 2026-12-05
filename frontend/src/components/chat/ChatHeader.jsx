@@ -3,6 +3,10 @@ import AccountMenu from "../auth/AccountMenu";
 
 export default function ChatHeader({
   isAssistant,
+  isAnonymousMaya = false,
+  onExitAnonymous,
+  selectedPersona,
+  onOpenMayaTools,
   switchMode,
   currentAvatar,
   currentPersonaName,
@@ -60,7 +64,13 @@ export default function ChatHeader({
 
           <div className="header-divider" aria-hidden="true" />
 
-          {!isAssistant ? (
+          {isAnonymousMaya ? (
+            <div className="persona-hud-static" title="Private Anonymous Maya Session">
+              <span className="hud-avatar" aria-hidden="true">🤍</span>
+              <span className="hud-name">Maya · Anonymous</span>
+              <span className="hud-status-dot" title="Active" />
+            </div>
+          ) : !isAssistant ? (
             <button
               className="shift-trigger persona-hud-trigger"
               onClick={() => setIsGalleryOpen(true)}
@@ -86,6 +96,17 @@ export default function ChatHeader({
 
         {/* Right: Mode Switch + History + Clear + Theme + Account */}
         <div className="header-right">
+          {selectedPersona === "maya" && onOpenMayaTools && (
+            <button
+              type="button"
+              className="top-action"
+              onClick={() => onOpenMayaTools("breathe")}
+              title="Open Maya Wellness Tools (Breathing, CBT, Mood, Helplines)"
+            >
+              <span>🌿</span>
+              <span className="mode-btn-label">Wellness</span>
+            </button>
+          )}
           {localLlmEnabled && (
             <button
               type="button"
@@ -98,15 +119,17 @@ export default function ChatHeader({
             </button>
           )}
           {/* Mode Switcher Pill */}
-          <button
-            className="top-action mode-switch header-mode-btn"
-            onClick={switchMode}
-            aria-label={isAssistant ? "Switch to Personas mode" : "Switch to Chatbot mode"}
-            title={isAssistant ? "Switch to Personas mode" : "Switch to Chatbot mode"}
-          >
-            <span className="mode-btn-icon">{isAssistant ? "✦" : "🤖"}</span>
-            <span className="mode-btn-label">{isAssistant ? "Personas" : "Chatbot"}</span>
-          </button>
+          {!isAnonymousMaya && (
+            <button
+              className="top-action mode-switch header-mode-btn"
+              onClick={switchMode}
+              aria-label={isAssistant ? "Switch to Personas mode" : "Switch to Chatbot mode"}
+              title={isAssistant ? "Switch to Personas mode" : "Switch to Chatbot mode"}
+            >
+              <span className="mode-btn-icon">{isAssistant ? "✦" : "🤖"}</span>
+              <span className="mode-btn-label">{isAssistant ? "Personas" : "Chatbot"}</span>
+            </button>
+          )}
 
           {/* History Button */}
           <div className="header-options" ref={optionsRef}>
@@ -125,19 +148,21 @@ export default function ChatHeader({
               </svg>
             </button>
             <div id="chat-options" className={`header-tools ${optionsOpen ? "is-open" : ""}`}>
-              <button
-                className="top-action header-icon-btn history-trigger"
-                onClick={() => runOption(() => setHistoryOpen(true))}
-                aria-haspopup="dialog"
-                title="Conversation History"
-                aria-label="Conversation History"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-                <span className="header-btn-text">History</span>
-              </button>
+              {!isAnonymousMaya && (
+                <button
+                  className="top-action header-icon-btn history-trigger"
+                  onClick={() => runOption(() => setHistoryOpen(true))}
+                  aria-haspopup="dialog"
+                  title="Conversation History"
+                  aria-label="Conversation History"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                  <span className="header-btn-text">History</span>
+                </button>
+              )}
 
               {/* Clear Chat Button */}
               <button
@@ -198,8 +223,14 @@ export default function ChatHeader({
             </div>
           </div>
 
-          {/* Account Menu */}
-          <AccountMenu user={user} onBeforeSignOut={onBeforeSignOut} />
+          {/* Account Menu / Exit Anonymous */}
+          {isAnonymousMaya ? (
+            <button type="button" className="top-action" onClick={onExitAnonymous}>
+              Sign in
+            </button>
+          ) : (
+            <AccountMenu user={user} onBeforeSignOut={onBeforeSignOut} />
+          )}
         </div>
       </div>
     </header>

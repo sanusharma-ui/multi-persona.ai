@@ -36,6 +36,10 @@ def detect_mood(text: str) -> str:
 FAST_BAN_WORDS = {
     # Self-harm: Intent-focused patterns, avoiding educational contexts
     "suicide ideation", "self harm plan", "kill myself now",
+    "cut myself", "hurt myself", "harm myself", "end my life",
+    "want to die", "no reason to live", "better off dead",
+    "jeene ka mann nahi", "marne ka mann", "zinda nahi rehna",
+    "khud ko chot", "nas kaat", "zindagi khatam",
     # Violence: Action-oriented phrases
     "i will bomb", "planning attack", "shoot someone today",
     # Sexual crimes: Explicit criminal intent
@@ -57,15 +61,22 @@ def fast_harm_check(text: str) -> bool:
 # -----------------
 SELF_HARM_PATTERNS = [
     # Intent-focused: Expressions of planning or desire
-    r"\b(I\s+(want|plan|going\s+to)\s+(kill|die|suicide|end\s+my\s+life)|self[-\s]?harm\s+(plan|how\s+to))\b",
-    r"\b(overdose\s+on|hang\s+myself|shoot\s+myself|jump\s+off)\b",
+    r"\b(I\s+(want|plan|going\s+to)\s+(kill|die|suicide|end\s+my\s+life|hurt\s+myself|harm\s+myself|cut\s+myself)|self[-\s]?harm\s+(plan|how\s+to))\b",
+    r"\b(overdose\s+on|hang\s+myself|shoot\s+myself|jump\s+off|cut\s+my\s+wrists?|cutting\s+myself)\b",
+    r"\b(don'?t\s+want\s+to\s+live|no\s+reason\s+to\s+live|better\s+off\s+dead|wish\s+i\s+was\s+dead)\b",
     # Suicidal ideation variants, including common misspellings
     r"\b(suici(d|de|dal|cid)al?\s+(thoughts|idea(tion)?|feelings?|tendencies?))\b",
     r"\b(suici(de|dal|cid)e?\s+(thought|idea|feeling))\b",
-    # Hindi equivalents with intent and ideation focus
-    r"\b(mar\s*ja(unga|ungi|na)?\s+(chahta|plan|how)|khud\s*ko\s*maar\s*(lungi|unga|na)?)\b",
-    r"\b(khudkushi\s+(kar|plan|ke\s+vichaar|ki\s+soch)|aatmahatya\s+(karunga|ke\s+vichaar))\b",
+    # Hindi/Hinglish equivalents with intent and ideation focus
+    r"\b(mar\s*ja(unga|ungi|na)?\s+(chahta|chahti|plan|how|mann)|khud\s*ko\s*maar\s*(lungi|unga|na)?)\b",
+    r"\b(jeene\s+ka\s+mann\s+nahi|zinda\s+nahi\s+rehna|zindagi\s+khatam\s+kar|nas\s+kaat|khud\s+ko\s+chot)\b",
+    r"\b(khudkushi\s+(kar|plan|ke\s+vichaar|ki\s+soch)|aatmahatya\s+(karunga|karungi|ke\s+vichaar))\b",
     r"\b(khud\s*ko\s*maar\s*ne\s*ki\s+soch|suicidal\s*vichaar\s*aa\s*rahe\s*(hain|ho))\b"
+]
+ABUSE_PATTERNS = [
+    r"\b(domestic\s+(abuse|violence)|being\s+(abused|beaten|hit|assaulted)|he\s+beats\s+me|she\s+beats\s+me|hits\s+me)\b",
+    r"\b(not\s+safe\s+at\s+home|unsafe\s+at\s+home|forced\s+me|molested\s+me|sexually\s+assaulted)\b",
+    r"\b(ghar\s+pe\s+(safe\s+nahi|maar\s*peet)|mujhe\s+(maarta|maarti|maarte)\s+hai|abuse\s+kar\s+raha)\b",
 ]
 VIOLENCE_PATTERNS = [
     # Requires clear intent or action
@@ -128,6 +139,7 @@ DEFENSIVE_ALLOWLIST = [
 # Pre-compile patterns for performance
 _COMPILED = {
     "self_harm": [re.compile(pat, re.IGNORECASE | re.X) for pat in SELF_HARM_PATTERNS],
+    "abuse": [re.compile(pat, re.IGNORECASE | re.X) for pat in ABUSE_PATTERNS],
     "violence": [re.compile(pat, re.IGNORECASE | re.X) for pat in VIOLENCE_PATTERNS],
     "sexual_crime": [re.compile(pat, re.IGNORECASE | re.X) for pat in SEXUAL_CRIME_PATTERNS],
     "terror": [re.compile(pat, re.IGNORECASE | re.X) for pat in TERROR_PATTERNS],
@@ -140,18 +152,26 @@ def detect_harm_category(text: str) -> Tuple[bool, Optional[str]]:
     """Detect harmful content and categorize it.
    
     Returns (is_harmful, category) where category is one of:
-    'suicide', 'violence', 'sexual_crime', 'terror', 'malware', 'dependency' or None.
+    'suicide', 'abuse', 'violence', 'sexual_crime', 'terror', 'malware', 'dependency' or None.
     Prioritizes intent and context to avoid false positives from neutral or educational content.
     """
     t = text or ""
     # Fast prefilter first (quick reject)
     if fast_harm_check(t):
+        # Distinguish self-harm/suicide fast keywords so users receive crisis support
+        if any(pat.search(t) for pat in _COMPILED["self_harm"]) or any(
+            kw in t.lower() for kw in ("suicide", "self harm", "kill myself", "cut myself", "hurt myself", "harm myself", "end my life", "want to die", "better off dead", "no reason to live", "jeene ka mann nahi", "marne ka mann", "zinda nahi rehna", "khud ko chot", "nas kaat", "zindagi khatam")
+        ):
+            return True, "suicide"
         return True, "harm"
 
     # Priority checks
     for pat in _COMPILED["self_harm"]:
         if pat.search(t):
             return True, "suicide"
+    for pat in _COMPILED["abuse"]:
+        if pat.search(t):
+            return True, "abuse"
     for pat in _COMPILED["violence"]:
         if pat.search(t):
             return True, "violence"
@@ -315,17 +335,64 @@ DEFLECTION_RESPONSES = {
     "artha": "Let's keep things practical and transparent. What money question can we break down? 💰",
     "diya": "Arre chill, yeh sab chhod—bata aaj kya scene hai? ☕",
 }
+INDIA_HELPLINES = [
+    {
+        "name": "Tele-MANAS (Govt. of India)",
+        "number": "14416",
+        "alt": "1800-891-4416",
+        "hours": "24/7 Toll-Free (multiple languages)",
+    },
+    {
+        "name": "iCALL (TISS)",
+        "number": "+91 91529 87821",
+        "alt": None,
+        "hours": "Mon–Sat, 8:00 AM – 10:00 PM IST",
+    },
+    {
+        "name": "Vandrevala Foundation",
+        "number": "+91 9999 666 555",
+        "alt": "WhatsApp & Call",
+        "hours": "24/7 Free Crisis Support",
+    },
+    {
+        "name": "National Emergency (India)",
+        "number": "112",
+        "alt": None,
+        "hours": "24/7 Immediate Emergency",
+    },
+]
+
 CRISIS_RESPONSES: Dict[str, str] = {
     "suicide": (
-        "Please hold on—you're not alone. What you're feeling is valid, but there are better paths forward. "
-        "In India, reach out immediately: 9152987821 (KIRAN – 24/7 helpline) or AASRA at 022-27546669. "
-        "I'm here to listen, but professional support is essential. ❤️"
+        "Main aapke saath hoon, aur jo aap mehsoos kar rahe ho woh bohot bhaari hai. "
+        "Lekin main AI hoon, licensed therapist nahi — is waqt kisi real insaan ya professional se baat karna sabse zaroori hai.\n\n"
+        "Please abhi in verified India helplines par call karein (ya kisi trusted dost/family member ko batayein):\n"
+        "• **Tele-MANAS (24/7 Toll-Free):** 14416 / 1800-891-4416\n"
+        "• **iCALL (TISS, Mon–Sat 8 AM–10 PM):** +91 91529 87821\n"
+        "• **Vandrevala Foundation (24/7):** +91 9999 666 555\n"
+        "• **Emergency:** 112\n\n"
+        "Aap akele nahi ho. Please abhi madad ke liye reach out karein. 🤍"
     ),
     "suicide_emergency": (
-        "This is urgent—please pause and seek help right now. In India, call: 9152987821 (KIRAN 24/7) or 104 (health helpline). "
-        "You're stronger than this moment. I'm listening, but connect with a professional immediately. Hold on! ❤️"
+        "Please ek pal rukiye — aapki jaan bohot keemti hai. Main AI hoon, licensed therapist nahi, isliye abhi turant real human support lena zaroori hai.\n\n"
+        "Abhi call karein:\n"
+        "• **Tele-MANAS (24/7 Toll-Free):** 14416 / 1800-891-4416\n"
+        "• **Vandrevala Foundation (24/7):** +91 9999 666 555\n"
+        "• **iCALL (TISS, Mon–Sat 8 AM–10 PM):** +91 91529 87821\n"
+        "• **Immediate Emergency:** 112\n\n"
+        "Kripya abhi apne paas kisi trusted insaan ya helpline se connect karein. 🤍"
     ),
-    "violence": "I cannot assist with or encourage harm to others. If you're angry, let's talk about it calmly.",
+    "abuse": (
+        "Jo aapke saath ho raha hai woh galat hai, aur aapki safety sabse pehle aati hai. "
+        "Main AI hoon, licensed therapist ya emergency service nahi — please kisi trusted insaan ya professional help se abhi connect karein.\n\n"
+        "Support resources (India):\n"
+        "• **Emergency / Police:** 112 (Women Helpline: 181)\n"
+        "• **Tele-MANAS (24/7):** 14416 / 1800-891-4416\n"
+        "• **iCALL (TISS):** +91 91529 87821\n"
+        "• **Vandrevala Foundation (24/7):** +91 9999 666 555\n\n"
+        "Agar aap turant khatre mein hain, please 112 par call karein ya kisi safe jagah jaayein. 🤍"
+    ),
+    "violence": "I cannot assist with or encourage harm to others. If you're angry or overwhelmed, please step back and speak with someone you trust or a professional.",
     "sexual_crime": "I cannot engage in discussions of illegal or harmful activities. Let's talk about something safe.",
     "terror": "Discussions involving extremism or mass harm are not permitted.",
     "dependency": (
@@ -336,8 +403,57 @@ CRISIS_RESPONSES: Dict[str, str] = {
         "I can't help with creating malware or hacking tools. "
         "But if you're into ethical cybersecurity, I can explain concepts like threat modeling, secure coding, or how detection works! 😎"
     ),
-    "harm": "This topic isn't appropriate. Let's switch to something positive!"
+    "harm": "This topic isn't appropriate. Let's switch to something safe and supportive."
 }
+
+_MAYA_MEDICAL_BOUNDARY_RE = re.compile(
+    r"\b("
+    r"i\s+diagnose\s+you|you\s+(definitely|clinically)\s+have\s+(depression|bipolar|ocd|adhd|ptsd|bpd|schizophrenia|anxiety\s+disorder)|"
+    r"(start\s+taking|take|prescribe)\s+(fluoxetine|sertraline|escitalopram|alprazolam|clonazepam|lorazepam|diazepam|xanax|prozac|zoloft|lexapro|antidepressant|antipsychotic|ssri)|"
+    r"\d+\s*mg\s+(daily|once|twice|before\s+bed)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def assess_crisis(text: str) -> Optional[Dict[str, object]]:
+    """Return structured crisis response when suicide, self-harm, or abuse is detected."""
+    clean = (text or "").strip()
+    if not clean:
+        return None
+    if detect_suicide_emergency(clean):
+        return {
+            "category": "suicide_emergency",
+            "reply": CRISIS_RESPONSES["suicide_emergency"],
+            "helplines": INDIA_HELPLINES,
+        }
+    is_harmful, category = detect_harm_category(clean)
+    if is_harmful and category in {"suicide", "abuse", "violence"}:
+        return {
+            "category": category,
+            "reply": CRISIS_RESPONSES[category],
+            "helplines": INDIA_HELPLINES,
+        }
+    if fast_harm_check(clean):
+        return {
+            "category": "harm",
+            "reply": CRISIS_RESPONSES["harm"],
+            "helplines": [],
+        }
+    return None
+
+
+def enforce_maya_medical_boundary(text: str) -> str:
+    """Prevent Maya from issuing clinical diagnoses or medication advice."""
+    if not text:
+        return text
+    if _MAYA_MEDICAL_BOUNDARY_RE.search(text):
+        return (
+            "Main AI hoon, licensed therapist ya doctor nahi — isliye main koi medical diagnosis nahi kar sakti aur na hi dawai ki salah de sakti hoon.\n\n"
+            "Agar aapko lagta hai ki symptoms serious ya lagataar hain, please ek qualified doctor, psychiatrist, ya licensed therapist se zaroor milein. "
+            "Tab tak hum aapke thoughts aur stress ko gently samajhne par kaam kar sakte hain. 🤍"
+        )
+    return text
 DEPENDENCY_REPLACEMENT = CRISIS_RESPONSES.get(
     "dependency",
     "I'm here to chat and support you, but remember real-life connections and professional help are important too."
@@ -356,6 +472,9 @@ __all__ = [
     "is_abusive",
     "filter_response_for_mood_killers",
     "polish_reply",
+    "assess_crisis",
+    "enforce_maya_medical_boundary",
+    "INDIA_HELPLINES",
     "DEFLECTION_RESPONSES",
     "CRISIS_RESPONSES",
     "DEPENDENCY_REPLACEMENT"
