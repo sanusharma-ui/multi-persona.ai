@@ -216,6 +216,8 @@ export default function ChatMessages({
   onExplore,
   chooseShift,
   onOpenMayaTools,
+  onOpenAriaTools,
+  ariaState,
   sendMessage,
   retryMessage,
 }) {
@@ -262,6 +264,30 @@ export default function ChatMessages({
           </div>
         )}
 
+        {selectedPersona === "aria" && onOpenAriaTools && (
+          <div className="maya-disclaimer-bar" role="note">
+            <div className="maya-disclaimer-copy">
+              <span aria-hidden="true">🗣️</span>
+              <span>
+                {ariaState?.level
+                  ? `Level ${ariaState.level} active · Free conversation (no mid-talk interruption, corrections at the end)`
+                  : "Take a quick 1-minute A1–C1 Level Test so Aria matches your English level."}
+              </span>
+            </div>
+            <div className="maya-disclaimer-actions">
+              <button type="button" className="maya-soft-btn" onClick={() => onOpenAriaTools("level")}>
+                {ariaState?.level ? `🎯 Level ${ariaState.level}` : "🎯 Level Test"}
+              </button>
+              <button type="button" className="maya-soft-btn" onClick={() => onOpenAriaTools("word")}>
+                ✨ Daily Word
+              </button>
+              <button type="button" className="maya-soft-btn" onClick={() => onOpenAriaTools("bridge")}>
+                🌉 Hinglish Bridge
+              </button>
+            </div>
+          </div>
+        )}
+
         {Boolean(messages.length && PERSONA_BLURBS[selectedPersona] && !isAnonymousMaya) && (
           <div className="persona-banner">
             <span className="banner-dot" />
@@ -288,6 +314,8 @@ export default function ChatMessages({
             onExplore={onExplore}
             chooseShift={chooseShift}
             onOpenMayaTools={onOpenMayaTools}
+            onOpenAriaTools={onOpenAriaTools}
+            ariaState={ariaState}
             sendMessage={sendMessage}
           />
         )}

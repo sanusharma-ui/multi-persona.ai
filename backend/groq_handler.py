@@ -298,6 +298,21 @@ def _is_aisha_mode(persona_key: str) -> bool:
 # Build messages
 # --------------------
 # Replace original build_messages() function in groq_handler.py (under "# Build messages")
+ARIA_LEVEL_DIRECTIVES = {
+    "A1": "USER ENGLISH LEVEL: A1 (Beginner). Use very simple everyday words and short 5–8 word sentences. Feel free to use warm Hinglish to explain mistakes.",
+    "A2": "USER ENGLISH LEVEL: A2 (Elementary). Use clear everyday sentences and simple tenses. Keep corrections gentle and easy to follow.",
+    "B1": "USER ENGLISH LEVEL: B1 (Intermediate). Speak in natural conversational English with common phrasal verbs. Upgrade phrasing smoothly.",
+    "B2": "USER ENGLISH LEVEL: B2 (Upper-Intermediate). Use articulate, confident everyday and professional English. Give crisp style and grammar upgrades.",
+    "C1": "USER ENGLISH LEVEL: C1 (Advanced). Use rich, nuanced, idiomatic English and focus on subtle register, precision, and natural flow.",
+}
+
+ARIA_MODE_DIRECTIVES = {
+    "free_talk": "ACTIVE PRACTICE MODE: Free Conversation. Reply naturally to the user's topic FIRST without interrupting. Add `Corrections:` ONLY at the end if there were clear mistakes.",
+    "hinglish_bridge": "ACTIVE PRACTICE MODE: Hinglish Bridge. Explain any stuck word/phrase in simple Hinglish ('Is word/phrase ka matlab hai...') and then show the natural English phrasing ('English mein aise bolte hain: ...').",
+    "daily_word": "ACTIVE PRACTICE MODE: Daily Word Challenge. Evaluate the user's sentence with the target word, celebrate good usage, fix any slip in `Tumne likha: ... → Sahi: ...` format, and suggest one variation.",
+}
+
+
 def build_messages(
     user_message: str,
     persona_key: str = "default",
@@ -307,6 +322,8 @@ def build_messages(
     knowledge_context: Optional[str] = None,
     knowledge_meta: Optional[Dict[str, Any]] = None,
     lore_result: Optional[LoreResult] = None,
+    aria_level: Optional[str] = None,
+    aria_mode: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], str]:
     # NOTE: Ensure these exist at top-level in file:
     # from .personas import PERSONAS, EMOTION_AWARE_PERSONAS
@@ -335,6 +352,12 @@ def build_messages(
         lore_result = characters.retrieve(user_message, persona_key, recent_conv)
     if lore_result.context:
         system_prompt += "\n\n" + lore_result.context
+
+    if persona_key == "aria":
+        if aria_level in ARIA_LEVEL_DIRECTIVES:
+            system_prompt += "\n\n" + ARIA_LEVEL_DIRECTIVES[aria_level]
+        if aria_mode in ARIA_MODE_DIRECTIVES:
+            system_prompt += "\n\n" + ARIA_MODE_DIRECTIVES[aria_mode]
 
     messages: List[Dict[str, Any]] = [
         {
@@ -1225,6 +1248,8 @@ def _prepare_generation(
     image_path: Optional[str] = None,
     user_ip: str = "anonymous",
     user_id: str = "anonymous",
+    aria_level: Optional[str] = None,
+    aria_mode: Optional[str] = None,
 ) -> Tuple[str, Any]:
     clean_user_message = (user_message or "").strip()
     has_image = bool(image_path and os.path.exists(image_path))
@@ -1297,6 +1322,8 @@ def _prepare_generation(
         knowledge_context=knowledge_result.get("context") if knowledge_result.get("found") else None,
         knowledge_meta=knowledge_result,
         lore_result=lore_result,
+        aria_level=aria_level,
+        aria_mode=aria_mode,
     )
 
     if not lore_result.requested and not has_image:
@@ -1409,6 +1436,8 @@ def generate_response_impl(
     image_path: Optional[str] = None,
     user_ip: str = "anonymous",
     user_id: str = "anonymous",
+    aria_level: Optional[str] = None,
+    aria_mode: Optional[str] = None,
 ) -> str:
     try:
         kind, payload = _prepare_generation(
@@ -1418,6 +1447,8 @@ def generate_response_impl(
             image_path=image_path,
             user_ip=user_ip,
             user_id=user_id,
+            aria_level=aria_level,
+            aria_mode=aria_mode,
         )
         if kind == "crisis":
             return payload["reply"]
@@ -1447,6 +1478,8 @@ def generate_response_stream(
     image_path: Optional[str] = None,
     user_ip: str = "anonymous",
     user_id: str = "anonymous",
+    aria_level: Optional[str] = None,
+    aria_mode: Optional[str] = None,
 ) -> Iterator[Dict[str, Any]]:
     try:
         kind, payload = _prepare_generation(
@@ -1456,6 +1489,8 @@ def generate_response_stream(
             image_path=image_path,
             user_ip=user_ip,
             user_id=user_id,
+            aria_level=aria_level,
+            aria_mode=aria_mode,
         )
         if kind == "crisis":
             reply_text = payload["reply"]
@@ -1514,6 +1549,8 @@ def generate_response(
     image_path: Optional[str] = None,
     user_ip: str = "anonymous",
     user_id: str = "anonymous",
+    aria_level: Optional[str] = None,
+    aria_mode: Optional[str] = None,
 ) -> str:
     if get_active_local_llm() is not None:
         return generate_response_impl(
@@ -1523,6 +1560,8 @@ def generate_response(
             image_path=image_path,
             user_ip=user_ip,
             user_id=user_id,
+            aria_level=aria_level,
+            aria_mode=aria_mode,
         )
     return rate_limited_generate(
         user_ip=user_ip,
@@ -1531,6 +1570,8 @@ def generate_response(
         language=language,
         image_path=image_path,
         user_id=user_id,
+        aria_level=aria_level,
+        aria_mode=aria_mode,
     )
 
 

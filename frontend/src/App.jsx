@@ -11,6 +11,7 @@ import ChatComposer from "./components/chat/ChatComposer";
 import SwitchConfirmation from "./components/chat/SwitchConfirmation";
 import LocalLlmSettingsModal from "./components/chat/LocalLlmSettingsModal";
 import MayaWellnessDrawer from "./components/maya/MayaWellnessDrawer";
+import AriaCoachDrawer from "./components/aria/AriaCoachDrawer";
 import FeedbackLink from "./components/layout/FeedbackLink";
 import InstallPrompt from "./components/layout/InstallPrompt";
 import useAuth from "./hooks/useAuth";
@@ -44,10 +45,17 @@ function ChatApp({ user, onExitAnonymous }) {
   const chat = useChatController(user.id, { isAnonymousMaya });
   const [mayaToolsOpen, setMayaToolsOpen] = useState(false);
   const [mayaToolsTab, setMayaToolsTab] = useState("breathe");
+  const [ariaToolsOpen, setAriaToolsOpen] = useState(false);
+  const [ariaToolsTab, setAriaToolsTab] = useState("level");
 
   const openMayaTools = (tab = "breathe") => {
     setMayaToolsTab(tab);
     setMayaToolsOpen(true);
+  };
+
+  const openAriaTools = (tab = "level") => {
+    setAriaToolsTab(tab);
+    setAriaToolsOpen(true);
   };
 
   if (!chat.hasAgreed) return <AgreementPopup onAgree={chat.handleAgree} />;
@@ -61,6 +69,7 @@ function ChatApp({ user, onExitAnonymous }) {
       <ChatHeader isAssistant={chat.isAssistant} switchMode={chat.switchMode} currentAvatar={chat.currentAvatar} currentPersonaName={chat.currentPersonaName}
         user={user} isAnonymousMaya={isAnonymousMaya} onExitAnonymous={onExitAnonymous}
         selectedPersona={chat.selectedPersona} onOpenMayaTools={openMayaTools}
+        onOpenAriaTools={openAriaTools} ariaLevel={chat.ariaState?.level}
         onBeforeSignOut={chat.stopResponse}
         setHistoryOpen={chat.setHistoryOpen} setIsGalleryOpen={chat.setIsGalleryOpen}
         clearChat={chat.clearChat} isDarkMode={chat.isDarkMode} setIsDarkMode={chat.setIsDarkMode}
@@ -74,6 +83,7 @@ function ChatApp({ user, onExitAnonymous }) {
         currentPersonaName={chat.currentPersonaName} personaList={chat.personaList}
         coldStart={chat.coldStart} loading={chat.loading} onExplore={() => chat.setIsGalleryOpen(true)}
         chooseShift={chat.chooseShift} onOpenMayaTools={openMayaTools}
+        onOpenAriaTools={openAriaTools} ariaState={chat.ariaState}
         sendMessage={chat.sendMessage} retryMessage={chat.retryMessage} />
       <ChatComposer isAssistant={chat.isAssistant} isAnonymousMaya={isAnonymousMaya} selectedPersona={chat.selectedPersona}
         composerError={chat.composerError} setComposerError={chat.setComposerError} storageError={chat.history.storageError}
@@ -103,6 +113,15 @@ function ChatApp({ user, onExitAnonymous }) {
           initialTab={mayaToolsTab}
           onSendToMaya={(promptText) => chat.sendMessage(promptText)}
           onClose={() => setMayaToolsOpen(false)}
+        />
+      )}
+      {ariaToolsOpen && (
+        <AriaCoachDrawer
+          ariaState={chat.ariaState}
+          onUpdateAriaState={chat.updateAriaState}
+          initialTab={ariaToolsTab}
+          onSendToAria={(promptText, mode) => chat.sendMessage(promptText, mode)}
+          onClose={() => setAriaToolsOpen(false)}
         />
       )}
     </div>

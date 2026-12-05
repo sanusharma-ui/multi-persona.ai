@@ -15,7 +15,7 @@ function buildMayaHistory(messages, retryId = null) {
     .map((m) => ({ role: m.role, content: m.content }));
 }
 
-export default function useChatRequests({ history, backendUrl, userId, isAnonymousMaya = false, language, localLlmConfig }) {
+export default function useChatRequests({ history, backendUrl, userId, isAnonymousMaya = false, ariaState, language, localLlmConfig }) {
   const [loading, setLoading] = useState(false);
   const activeRequest = useRef(null);
   const stop = () => {
@@ -31,7 +31,7 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
     activeRequest.current = null;
   }, []);
 
-  const send = async ({ text, preview = null, members, retryId = null }) => {
+  const send = async ({ text, preview = null, members, retryId = null, ariaModeOverride = null }) => {
     if (activeRequest.current) return;
     const controller = new AbortController();
     activeRequest.current = controller;
@@ -90,7 +90,17 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
             path = isAssistant ? "/assistant/image/stream" : "/chat/image/stream?mode=" + encodeURIComponent(reply.persona);
           } else {
             headers["Content-Type"] = "application/json";
-            body = JSON.stringify({ message: text, language, ...(isAssistant ? { history: transcript } : {}) });
+            const ariaPayload = reply.persona === "aria"
+              ? {
+                  aria_level: ariaState?.level || "B1",
+                  aria_mode: ariaModeOverride || ariaState?.mode || "free_talk",
+                }
+              : {};
+            body = JSON.stringify({
+              message: text,
+              language,
+              ...(isAssistant ? { history: transcript } : ariaPayload),
+            });
             path = isAssistant ? "/assistant/chat/stream" : "/chat/stream?mode=" + encodeURIComponent(reply.persona);
           }
           headers["Accept"] = "text/event-stream, application/json";

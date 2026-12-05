@@ -6,6 +6,7 @@ import { fallbackPersonaList, personaAvatars } from "../data/shifts";
 import { backendUrl } from "../lib/config";
 import { ASSISTANT_INPUT_LIMIT } from "../lib/assistantContext";
 import { readLocalLlmConfig, writeLocalLlmConfig } from "../lib/localLlmConfig";
+import { readAriaState, writeAriaState } from "../data/ariaCoach";
 import { speakText, stopSpeaking } from "../lib/speech";
 
 export default function useChatController(userId, { isAnonymousMaya = false } = {}) {
@@ -41,13 +42,20 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
   const selectedLanguage = "en";
 
   const [localLlmConfig, setLocalLlmConfig] = useState(() => readLocalLlmConfig());
+  const [ariaState, setAriaState] = useState(() => readAriaState(userId));
+  const updateAriaState = useCallback((updater) => {
+    setAriaState((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      return writeAriaState(userId, next);
+    });
+  }, [userId]);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [voiceMode, setVoiceMode] = useState(() => readPreference("shifts-voice-mode") === "true");
   const lastSpokenIdRef = useRef(null);
   const saveLocalLlmConfig = useCallback((nextConfig) => {
     setLocalLlmConfig(writeLocalLlmConfig(nextConfig));
   }, []);
-  const requests = useChatRequests({ history, backendUrl, userId, isAnonymousMaya, language: selectedLanguage, localLlmConfig });
+  const requests = useChatRequests({ history, backendUrl, userId, isAnonymousMaya, ariaState, language: selectedLanguage, localLlmConfig });
   const { loading } = requests;
   const isStreaming = messages.some((message) => message.isTyping);
   const currentPersonaName = isAssistant ? "Assistant" : personaList[selectedPersona] || fallbackPersonaList[selectedPersona] || fallbackPersonaList.default;
@@ -197,7 +205,7 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     setIsOnboardingOpen(false);
   };
 
-  const sendMessage = (override) => {
+  const sendMessage = (override, ariaModeOverride = null) => {
     const text = typeof override === "string" ? override.trim() : input.trim();
     if ((!text && !imagePreview) || loading) return;
     const localLlmEnabled = Boolean(localLlmConfig?.enabled && localLlmConfig?.baseUrl);
@@ -210,7 +218,7 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     const members = isCouncilMode && !imagePreview
       ? (preferred.length === 3 ? preferred : PERSONAS.slice(0, 3).map((p) => p.key))
       : [selectedPersona];
-    requests.send({ text, preview: imagePreview, members });
+    requests.send({ text, preview: imagePreview, members, ariaModeOverride });
     uploadVersion.current += 1;
     setInput("");
 
@@ -250,7 +258,7 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     changeConversation, clearChat, chooseShift, sendMessage, regenerateLast,
     isAssistant, switchMode, selectConversation,
     pendingSwitch, cancelSwitch, confirmSwitch,
-    localLlmConfig, saveLocalLlmConfig, isSettingsOpen, setIsSettingsOpen, backendUrl,
+    localLlmConfig, saveLocalLlmConfig, ariaState, updateAriaState, isSettingsOpen, setIsSettingsOpen, backendUrl,
     voiceMode, setVoiceMode,
     retryMessage,
   };

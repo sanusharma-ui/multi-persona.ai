@@ -7,6 +7,8 @@ export default function ChatHeader({
   onExitAnonymous,
   selectedPersona,
   onOpenMayaTools,
+  onOpenAriaTools,
+  ariaLevel,
   switchMode,
   currentAvatar,
   currentPersonaName,
@@ -99,12 +101,25 @@ export default function ChatHeader({
           {selectedPersona === "maya" && onOpenMayaTools && (
             <button
               type="button"
-              className="top-action"
+              className="top-action maya-header-wellness-btn"
               onClick={() => onOpenMayaTools("breathe")}
               title="Open Maya Wellness Tools (Breathing, CBT, Mood, Helplines)"
+              aria-label="Open Maya Wellness Tools"
             >
               <span>🌿</span>
               <span className="mode-btn-label">Wellness</span>
+            </button>
+          )}
+          {selectedPersona === "aria" && onOpenAriaTools && (
+            <button
+              type="button"
+              className="top-action maya-header-wellness-btn"
+              onClick={() => onOpenAriaTools("level")}
+              title="Open Aria English Coach (Level Test, Daily Word, Hinglish Bridge)"
+              aria-label="Open Aria English Coach"
+            >
+              <span>🗣️</span>
+              <span className="mode-btn-label">{ariaLevel ? `Coach · ${ariaLevel}` : "Coach"}</span>
             </button>
           )}
           {localLlmEnabled && (

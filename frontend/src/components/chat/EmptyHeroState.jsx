@@ -148,6 +148,8 @@ export default function EmptyHeroState({
   onExplore,
   chooseShift,
   onOpenMayaTools,
+  onOpenAriaTools,
+  ariaState,
   sendMessage,
 }) {
   const greeting = useMemo(() => getTimeGreeting(), []);
@@ -249,6 +251,30 @@ export default function EmptyHeroState({
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("journal")}>
               <span>✨</span><span>Gratitude</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {selectedPersona === "aria" && onOpenAriaTools && (
+        <div className="hero-quick-shifts">
+          <div className="quick-shifts-header">
+            <span className="quick-shifts-label">
+              Aria English Toolkit · {ariaState?.level ? `Level ${ariaState.level}` : "A1–C1 Adaptive"}
+            </span>
+          </div>
+          <div className="quick-shifts-row">
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("level")}>
+              <span>🎯</span><span>{ariaState?.level ? `Level: ${ariaState.level}` : "Take Level Test (A1–C1)"}</span>
+            </button>
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("word")}>
+              <span>✨</span><span>Daily Word Challenge</span>
+            </button>
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("bridge")}>
+              <span>🌉</span><span>Hinglish Bridge</span>
+            </button>
+            <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("talk")}>
+              <span>💬</span><span>Free Conversation</span>
             </button>
           </div>
         </div>

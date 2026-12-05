@@ -19,9 +19,10 @@
 
 .maya-disclaimer-copy {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  flex: 1 1 260px;
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .maya-disclaimer-actions {
@@ -33,12 +34,18 @@
 
 .maya-soft-btn,
 .maya-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border-radius: 999px;
   font: inherit;
   font-size: 0.78rem;
   font-weight: 600;
-  padding: 7px 14px;
+  padding: 8px 14px;
+  min-height: 36px;
   cursor: pointer;
+  white-space: nowrap;
   transition: transform 0.16s ease, opacity 0.16s ease, background 0.16s ease;
 }
 
@@ -105,7 +112,7 @@
 
 .maya-helpline-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -118,6 +125,7 @@
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--line);
+  min-width: 0;
 }
 
 .maya-helpline-info {
@@ -125,6 +133,7 @@
   flex-direction: column;
   gap: 2px;
   font-size: 0.78rem;
+  min-width: 0;
 }
 .maya-helpline-info small {
   color: var(--muted);
@@ -136,17 +145,25 @@
   text-decoration: none;
   font-size: 0.74rem;
   font-weight: 600;
-  padding: 6px 11px;
+  padding: 7px 12px;
   border-radius: 999px;
   background: var(--brand);
   color: #fff;
+  white-space: nowrap;
 }
 
 /* Wellness Drawer Dialog */
+.maya-drawer:not([open]) {
+  display: none;
+}
+
 .maya-drawer {
+  position: fixed;
+  inset: 0;
   margin: auto;
   width: min(860px, calc(100vw - 24px));
-  max-height: min(88vh, 780px);
+  max-width: calc(100vw - 24px);
+  max-height: min(88dvh, 780px);
   border-radius: 22px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -164,6 +181,7 @@
 }
 
 .maya-drawer-head {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -172,7 +190,13 @@
   border-bottom: 1px solid var(--line);
 }
 
+.maya-drawer-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
 .maya-drawer-eyebrow {
+  display: block;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -181,35 +205,49 @@
 
 .maya-drawer-head h2 {
   font-size: 1.15rem;
+  line-height: 1.28;
   margin-top: 2px;
 }
 
 .maya-drawer-disclaimer {
-  font-size: 0.75rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
   color: var(--muted);
   margin-top: 4px;
 }
 
 .maya-close-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--text);
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
+  line-height: 1;
   cursor: pointer;
 }
 
 .maya-tabs {
+  flex-shrink: 0;
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 10px 20px;
-  overflow-x: auto;
   border-bottom: 1px solid var(--line);
 }
 
 .maya-tab-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
@@ -218,6 +256,7 @@
   font: inherit;
   font-size: 0.78rem;
   font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -232,12 +271,15 @@
 .maya-drawer-body {
   padding: 18px 22px;
   overflow-y: auto;
-  flex: 1;
+  overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
 }
 
 .maya-section-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -249,10 +291,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .maya-panel h3 {
   font-size: 0.96rem;
+  line-height: 1.35;
 }
 
 .maya-muted {
@@ -266,12 +310,12 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 20px 0;
+  padding: 24px 0;
 }
 
 .maya-breath-circle {
-  width: 146px;
-  height: 146px;
+  width: 144px;
+  height: 144px;
   border-radius: 999px;
   border: 2px solid var(--brand);
   background: radial-gradient(circle, var(--brand-light) 0%, transparent 72%);
@@ -285,7 +329,7 @@
 
 .maya-breath-circle.inhale,
 .maya-breath-circle.hold-full {
-  transform: scale(1.18);
+  transform: scale(1.16);
   box-shadow: 0 0 28px var(--brand-glow);
 }
 
@@ -313,13 +357,18 @@
 .maya-check-item {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   font-size: 0.82rem;
-  line-height: 1.4;
-  padding: 8px 10px;
+  line-height: 1.45;
+  padding: 9px 11px;
   border-radius: 10px;
   border: 1px solid var(--line);
   cursor: pointer;
+}
+
+.maya-check-item input {
+  margin-top: 3px;
+  flex-shrink: 0;
 }
 
 .maya-check-item.done {
@@ -334,7 +383,7 @@
 }
 
 .maya-form-stack label,
-.maya-panel label {
+.maya-panel label:not(.maya-check-item) {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -350,14 +399,14 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.82rem;
-  padding: 8px 10px;
+  font-size: 0.84rem;
+  padding: 9px 11px;
   resize: vertical;
 }
 
 .maya-two-col {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -371,7 +420,7 @@
 /* Mood Picker & Weekly SVG Graph */
 .maya-mood-picker {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -386,6 +435,7 @@
   align-items: center;
   gap: 3px;
   cursor: pointer;
+  min-width: 0;
 }
 
 .maya-mood-chip.active {
@@ -397,7 +447,7 @@
   font-size: 1.2rem;
 }
 .maya-mood-chip small {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
 }
 
 .maya-mood-graph-wrap {
@@ -410,6 +460,8 @@
 .maya-mood-graph-head {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 0.74rem;
   color: var(--muted);
   margin-bottom: 4px;
@@ -516,6 +568,7 @@
   flex-direction: column;
   gap: 3px;
   font-size: 0.78rem;
+  word-break: break-word;
 }
 
 .maya-saved-item small {
@@ -524,6 +577,7 @@
 }
 
 .maya-drawer-foot {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -579,3 +633,204 @@
   font-size: 0.74rem;
   opacity: 0.75;
 }
+
+/* =========================================================
+   MOBILE RESPONSIVENESS (<= 640px & <= 420px)
+   ========================================================= */
+@media (max-width: 640px) {
+  .maya-drawer {
+    width: calc(100vw - 12px);
+    max-width: calc(100vw - 12px);
+    max-height: 92dvh;
+    border-radius: 18px;
+  }
+
+  .maya-drawer-head {
+    padding: 14px 16px 10px;
+  }
+
+  .maya-drawer-head h2 {
+    font-size: 1.05rem;
+  }
+
+  .maya-tabs {
+    padding: 8px 14px;
+    gap: 6px;
+  }
+
+  .maya-tab-btn {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    min-height: 32px;
+  }
+
+  .maya-drawer-body {
+    padding: 12px 14px;
+  }
+
+  .maya-panel {
+    padding: 13px;
+    border-radius: 14px;
+  }
+
+  .maya-panel textarea,
+  .maya-panel select {
+    font-size: 16px;
+  }
+
+  .maya-breath-stage {
+    padding: 18px 0;
+  }
+
+  .maya-breath-circle {
+    width: 124px;
+    height: 124px;
+  }
+
+  .maya-row-actions > .maya-primary-btn,
+  .maya-row-actions > .maya-soft-btn {
+    flex: 1 1 auto;
+  }
+
+  .maya-disclaimer-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .maya-disclaimer-actions {
+    width: 100%;
+  }
+
+  .maya-disclaimer-actions .maya-soft-btn {
+    flex: 1 1 0;
+    font-size: 0.74rem;
+    padding: 7px 10px;
+  }
+
+  .maya-helpline-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .maya-helpline-call {
+    width: 100%;
+    text-align: center;
+  }
+
+  .maya-drawer-foot {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 420px) {
+  .maya-header-wellness-btn .mode-btn-label {
+    display: none;
+  }
+
+  .maya-header-wellness-btn {
+    padding: 0 10px;
+    min-width: 36px;
+  }
+
+  .maya-mood-picker {
+    gap: 4px;
+  }
+
+  .maya-mood-chip {
+    padding: 7px 2px;
+    border-radius: 10px;
+  }
+
+  .maya-mood-chip span {
+    font-size: 1.05rem;
+  }
+
+  .maya-mood-chip small {
+    font-size: 0.62rem;
+  }
+}
+
+/* =========================================================
+   ARIA ENGLISH COACH STYLES
+   ========================================================= */
+.aria-quiz-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.aria-quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.maya-check-item.aria-picked {
+  border-color: var(--brand);
+  background: var(--brand-light);
+}
+
+.aria-level-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
+.aria-level-chip {
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.aria-level-chip.active {
+  border-color: var(--brand);
+  background: var(--brand-light);
+}
+
+.aria-level-chip small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.aria-word-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aria-word-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.aria-word-title h3 {
+  font-size: 1.35rem;
+}
+
+.aria-word-title small {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.aria-word-hi {
+  font-size: 0.84rem;
+  line-height: 1.45;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--brand-light);
+}
+

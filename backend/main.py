@@ -134,6 +134,8 @@ def get_user_ip(req: Request) -> str:
 class ChatRequest(BaseModel):
     message: str
     language: str = "en"
+    aria_level: Optional[str] = None
+    aria_mode: Optional[str] = None
 
 class UpdateUserMeta(BaseModel):
     name: Optional[str] = None
@@ -217,6 +219,17 @@ def memory_update(payload: UpdateUserMeta, req: Request):
     save_persona_memory("default", mem, user_id=user_id)
     return {"status": "ok", "user_id": user_id}
 
+def _aria_options(payload: ChatRequest, mode: str) -> Dict[str, str]:
+    if mode != "aria":
+        return {}
+    opts: Dict[str, str] = {}
+    if payload.aria_level in {"A1", "A2", "B1", "B2", "C1"}:
+        opts["aria_level"] = payload.aria_level
+    if payload.aria_mode in {"free_talk", "hinglish_bridge", "daily_word"}:
+        opts["aria_mode"] = payload.aria_mode
+    return opts
+
+
 # CHAT ROUTE (supports mode and reset)
 @app.post("/chat")
 def chat(payload: ChatRequest, mode: str = "default", reset: bool = False, req: Request = None):
@@ -245,6 +258,7 @@ def chat(payload: ChatRequest, mode: str = "default", reset: bool = False, req: 
             language=payload.language,
             user_ip=user_ip,
             user_id=user_id,
+            **_aria_options(payload, mode),
         )
 
         return {
@@ -359,6 +373,7 @@ def chat_stream(payload: ChatRequest, mode: str = "default", reset: bool = False
         save_persona_memory(mode, mem, user_id=user_id)
 
     local_cfg = get_active_local_llm()
+    aria_opts = _aria_options(payload, mode)
 
     def event_stream():
         from backend.groq_handler import generate_response_stream
@@ -371,6 +386,7 @@ def chat_stream(payload: ChatRequest, mode: str = "default", reset: bool = False
                 language=payload.language,
                 user_ip=user_ip,
                 user_id=user_id,
+                **aria_opts,
             ):
                 if event.get("type") == "done":
                     event = {**event, "mode": mode, "display_name": display_name, "user_id": user_id}
