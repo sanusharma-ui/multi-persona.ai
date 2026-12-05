@@ -13,8 +13,8 @@ export default function WelcomeOnboarding({ shifts, avatars, onChoose, onExplore
         {!recommended ? (
           <>
             <span className="eyebrow">WELCOME TO SHIFTS</span>
-            <h2 id="onboarding-title">One universe.<br /><em>Many stories.</em></h2>
-            <p className="onboarding-intro">Shifts — An Interactive Comic Universe Powered by AI</p>
+            <h2 id="onboarding-title">One space.<br /><em>Every mind you need.</em></h2>
+            <p className="onboarding-intro">Shifts — Useful AI Companions for Focus, Learning, Wellness & Everyday Life</p>
             <div className="onboarding-options">
               {ONBOARDING_PATHS.map((path) => (
                 <button key={path.id} onClick={() => setChoice(path.id)}>

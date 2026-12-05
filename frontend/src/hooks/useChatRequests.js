@@ -32,7 +32,8 @@ export default function useChatRequests({ history, backendUrl, userId, language,
       activeRequest.current = null;
       return;
     }
-    const transcript = isAssistant ? assistantContext(history.messages, retryId) : undefined;
+    const localLlmEnabled = Boolean(localLlmConfig?.enabled && localLlmConfig?.baseUrl);
+    const transcript = isAssistant ? assistantContext(history.messages, retryId, { unlimited: localLlmEnabled }) : undefined;
     const timestamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const council = members.length > 1 || history.messages.find((m) => m.id === retryId)?.council;
     const replies = members.map((persona) => ({
@@ -49,7 +50,7 @@ export default function useChatRequests({ history, backendUrl, userId, language,
         const cancelMember = () => memberController.abort();
         controller.signal.addEventListener("abort", cancelMember, { once: true });
         if (controller.signal.aborted) cancelMember();
-        const timer = setTimeout(cancelMember, 120000);
+        const timer = localLlmEnabled ? null : setTimeout(cancelMember, 120000);
         try {
           const token = await getAccessToken(userId);
           if (activeRequest.current !== controller) return;

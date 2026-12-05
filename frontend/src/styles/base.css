@@ -73,8 +73,8 @@
   --ambient-2: rgba(129, 140, 248, 0.12);
 }
 
-/* 2. Seven (Cosmic Alien Survivor) */
-.persona-seven {
+/* 2. Maya (Therapist) */
+.persona-maya {
   --bg-persona: #f3fbfa;
   --brand: #14b8a6;
   --brand-light: rgba(20, 184, 166, 0.14);
@@ -83,77 +83,13 @@
   --ambient-1: rgba(20, 184, 166, 0.12);
   --ambient-2: rgba(6, 182, 212, 0.06);
 }
-.dark.persona-seven, .dark .persona-seven {
+.dark.persona-maya, .dark .persona-maya {
   --bg-persona: #071316;
   --ambient-1: rgba(20, 184, 166, 0.22);
   --ambient-2: rgba(6, 182, 212, 0.14);
 }
 
-/* 3. Virex (Rogue Android) */
-.persona-virex {
-  --bg-persona: #f4f9fc;
-  --brand: #38bdf8;
-  --brand-light: rgba(56, 189, 248, 0.14);
-  --brand-hover: #0284c7;
-  --brand-glow: rgba(56, 189, 248, 0.25);
-  --ambient-1: rgba(56, 189, 248, 0.10);
-  --ambient-2: rgba(100, 116, 139, 0.08);
-}
-.dark.persona-virex, .dark .persona-virex {
-  --bg-persona: #0b1118;
-  --ambient-1: rgba(56, 189, 248, 0.18);
-  --ambient-2: rgba(71, 85, 105, 0.16);
-}
-
-/* 4. Noctra (Dream Witch) */
-.persona-noctra {
-  --bg-persona: #faf6fd;
-  --brand: #a855f7;
-  --brand-light: rgba(168, 85, 247, 0.14);
-  --brand-hover: #9333ea;
-  --brand-glow: rgba(168, 85, 247, 0.28);
-  --ambient-1: rgba(168, 85, 247, 0.12);
-  --ambient-2: rgba(217, 70, 239, 0.07);
-}
-.dark.persona-noctra, .dark .persona-noctra {
-  --bg-persona: #110a1b;
-  --ambient-1: rgba(168, 85, 247, 0.24);
-  --ambient-2: rgba(217, 70, 239, 0.15);
-}
-
-/* 5. Kael (Fallen Prince) */
-.persona-kael {
-  --bg-persona: #fcf9f2;
-  --brand: #f59e0b;
-  --brand-light: rgba(245, 158, 11, 0.14);
-  --brand-hover: #d97706;
-  --brand-glow: rgba(245, 158, 11, 0.28);
-  --ambient-1: rgba(245, 158, 11, 0.11);
-  --ambient-2: rgba(234, 88, 12, 0.06);
-}
-.dark.persona-kael, .dark .persona-kael {
-  --bg-persona: #151007;
-  --ambient-1: rgba(245, 158, 11, 0.22);
-  --ambient-2: rgba(234, 88, 12, 0.13);
-}
-
-/* 6. Mira (Time Traveler) */
-.persona-mira_time {
-  --bg-persona: #f2fafc;
-  --brand: #06b6d4;
-  --brand-light: rgba(6, 182, 212, 0.14);
-  --brand-hover: #0891b2;
-  --brand-glow: rgba(6, 182, 212, 0.28);
-  --ambient-1: rgba(6, 182, 212, 0.12);
-  --ambient-2: rgba(14, 165, 233, 0.06);
-}
-.dark.persona-mira_time, .dark .persona-mira_time {
-  --bg-persona: #061318;
-  --ambient-1: rgba(6, 182, 212, 0.22);
-  --ambient-2: rgba(14, 165, 233, 0.14);
-}
-
-/* 7. Zenith (Real Teacher) */
+/* 3. Zenith (Study Tutor) */
 .persona-zenith {
   --bg-persona: #f4faf7;
   --brand: #10b981;
@@ -169,7 +105,39 @@
   --ambient-2: rgba(5, 150, 105, 0.13);
 }
 
-/* 8. Neo (Dev Buddy) */
+/* 4. Aria (English Coach) */
+.persona-aria {
+  --bg-persona: #f2fafc;
+  --brand: #0ea5e9;
+  --brand-light: rgba(14, 165, 233, 0.14);
+  --brand-hover: #0284c7;
+  --brand-glow: rgba(14, 165, 233, 0.28);
+  --ambient-1: rgba(14, 165, 233, 0.11);
+  --ambient-2: rgba(6, 182, 212, 0.06);
+}
+.dark.persona-aria, .dark .persona-aria {
+  --bg-persona: #071219;
+  --ambient-1: rgba(14, 165, 233, 0.21);
+  --ambient-2: rgba(6, 182, 212, 0.13);
+}
+
+/* 5. Vikram (Career Coach) */
+.persona-vikram {
+  --bg-persona: #fcf9f2;
+  --brand: #f59e0b;
+  --brand-light: rgba(245, 158, 11, 0.14);
+  --brand-hover: #d97706;
+  --brand-glow: rgba(245, 158, 11, 0.28);
+  --ambient-1: rgba(245, 158, 11, 0.11);
+  --ambient-2: rgba(234, 88, 12, 0.06);
+}
+.dark.persona-vikram, .dark .persona-vikram {
+  --bg-persona: #151007;
+  --ambient-1: rgba(245, 158, 11, 0.22);
+  --ambient-2: rgba(234, 88, 12, 0.13);
+}
+
+/* 6. Neo (Coding Buddy) */
 .persona-neo {
   --bg-persona: #f3faf5;
   --brand: #22c55e;
@@ -185,55 +153,7 @@
   --ambient-2: rgba(16, 185, 129, 0.13);
 }
 
-/* 9. Cipher (Cyber Shadow) */
-.persona-cipher {
-  --bg-persona: #fcf6f6;
-  --brand: #ef4444;
-  --brand-light: rgba(239, 68, 68, 0.14);
-  --brand-hover: #dc2626;
-  --brand-glow: rgba(239, 68, 68, 0.28);
-  --ambient-1: rgba(239, 68, 68, 0.10);
-  --ambient-2: rgba(244, 63, 94, 0.05);
-}
-.dark.persona-cipher, .dark .persona-cipher {
-  --bg-persona: #16080a;
-  --ambient-1: rgba(239, 68, 68, 0.22);
-  --ambient-2: rgba(244, 63, 94, 0.13);
-}
-
-/* 10. Nyra (Creative Spark) */
-.persona-nyra {
-  --bg-persona: #fcf6fa;
-  --brand: #ec4899;
-  --brand-light: rgba(236, 72, 153, 0.14);
-  --brand-hover: #db2777;
-  --brand-glow: rgba(236, 72, 153, 0.28);
-  --ambient-1: rgba(236, 72, 153, 0.12);
-  --ambient-2: rgba(168, 85, 247, 0.06);
-}
-.dark.persona-nyra, .dark .persona-nyra {
-  --bg-persona: #170914;
-  --ambient-1: rgba(236, 72, 153, 0.23);
-  --ambient-2: rgba(168, 85, 247, 0.14);
-}
-
-/* 11. Rishi (Modern Vedantic Guide) */
-.persona-rishi {
-  --bg-persona: #fcf8f3;
-  --brand: #f97316;
-  --brand-light: rgba(249, 115, 22, 0.14);
-  --brand-hover: #ea580c;
-  --brand-glow: rgba(249, 115, 22, 0.28);
-  --ambient-1: rgba(249, 115, 22, 0.12);
-  --ambient-2: rgba(245, 158, 11, 0.06);
-}
-.dark.persona-rishi, .dark .persona-rishi {
-  --bg-persona: #160d05;
-  --ambient-1: rgba(249, 115, 22, 0.23);
-  --ambient-2: rgba(245, 158, 11, 0.13);
-}
-
-/* 12. Pulse (Reality Check) */
+/* 7. Pulse (Reality Check) */
 .persona-pulse {
   --bg-persona: #fcf5f7;
   --brand: #f43f5e;
@@ -249,7 +169,55 @@
   --ambient-2: rgba(239, 68, 68, 0.13);
 }
 
-/* 13. Diya (Delhi GenZ) */
+/* 8. Nyra (Creative Writer) */
+.persona-nyra {
+  --bg-persona: #fcf6fa;
+  --brand: #ec4899;
+  --brand-light: rgba(236, 72, 153, 0.14);
+  --brand-hover: #db2777;
+  --brand-glow: rgba(236, 72, 153, 0.28);
+  --ambient-1: rgba(236, 72, 153, 0.12);
+  --ambient-2: rgba(168, 85, 247, 0.06);
+}
+.dark.persona-nyra, .dark .persona-nyra {
+  --bg-persona: #170914;
+  --ambient-1: rgba(236, 72, 153, 0.23);
+  --ambient-2: rgba(168, 85, 247, 0.14);
+}
+
+/* 9. Kaya (Fitness & Diet) */
+.persona-kaya {
+  --bg-persona: #fcf8f3;
+  --brand: #f97316;
+  --brand-light: rgba(249, 115, 22, 0.14);
+  --brand-hover: #ea580c;
+  --brand-glow: rgba(249, 115, 22, 0.28);
+  --ambient-1: rgba(249, 115, 22, 0.12);
+  --ambient-2: rgba(245, 158, 11, 0.06);
+}
+.dark.persona-kaya, .dark .persona-kaya {
+  --bg-persona: #160d05;
+  --ambient-1: rgba(249, 115, 22, 0.23);
+  --ambient-2: rgba(245, 158, 11, 0.13);
+}
+
+/* 10. Artha (FinBuddy) */
+.persona-artha {
+  --bg-persona: #f3faf7;
+  --brand: #059669;
+  --brand-light: rgba(5, 150, 105, 0.14);
+  --brand-hover: #047857;
+  --brand-glow: rgba(5, 150, 105, 0.28);
+  --ambient-1: rgba(5, 150, 105, 0.11);
+  --ambient-2: rgba(16, 185, 129, 0.06);
+}
+.dark.persona-artha, .dark .persona-artha {
+  --bg-persona: #07130e;
+  --ambient-1: rgba(5, 150, 105, 0.20);
+  --ambient-2: rgba(16, 185, 129, 0.13);
+}
+
+/* 11. Diya (Hinglish Bestie) */
 .persona-diya {
   --bg-persona: #fcf6fc;
   --brand: #d946ef;
@@ -263,70 +231,6 @@
   --bg-persona: #140818;
   --ambient-1: rgba(217, 70, 239, 0.23);
   --ambient-2: rgba(236, 72, 153, 0.14);
-}
-
-/* 14. Arjun (Aesthetic Calm) */
-.persona-arjun {
-  --bg-persona: #f3f9fc;
-  --brand: #0ea5e9;
-  --brand-light: rgba(14, 165, 233, 0.14);
-  --brand-hover: #0284c7;
-  --brand-glow: rgba(14, 165, 233, 0.28);
-  --ambient-1: rgba(14, 165, 233, 0.11);
-  --ambient-2: rgba(6, 182, 212, 0.06);
-}
-.dark.persona-arjun, .dark .persona-arjun {
-  --bg-persona: #071219;
-  --ambient-1: rgba(14, 165, 233, 0.21);
-  --ambient-2: rgba(6, 182, 212, 0.13);
-}
-
-/* 15. Raven (Baddie Queen) */
-.persona-raven {
-  --bg-persona: #f9f6fc;
-  --brand: #a855f7;
-  --brand-light: rgba(168, 85, 247, 0.14);
-  --brand-hover: #9333ea;
-  --brand-glow: rgba(168, 85, 247, 0.28);
-  --ambient-1: rgba(168, 85, 247, 0.11);
-  --ambient-2: rgba(244, 63, 94, 0.06);
-}
-.dark.persona-raven, .dark .persona-raven {
-  --bg-persona: #0f0a15;
-  --ambient-1: rgba(168, 85, 247, 0.21);
-  --ambient-2: rgba(244, 63, 94, 0.13);
-}
-
-/* 16. Creator Mode (Sanu Sharma) */
-.persona-Creator_mode {
-  --bg-persona: #f8f6fd;
-  --brand: #8b5cf6;
-  --brand-light: rgba(139, 92, 246, 0.14);
-  --brand-hover: #7c3aed;
-  --brand-glow: rgba(139, 92, 246, 0.28);
-  --ambient-1: rgba(139, 92, 246, 0.12);
-  --ambient-2: rgba(99, 102, 241, 0.07);
-}
-.dark.persona-Creator_mode, .dark .persona-Creator_mode {
-  --bg-persona: #100a1c;
-  --ambient-1: rgba(139, 92, 246, 0.24);
-  --ambient-2: rgba(99, 102, 241, 0.15);
-}
-
-/* 17. Sales Bot Mode */
-.persona-Sales_Bot_Mode {
-  --bg-persona: #f3faf7;
-  --brand: #059669;
-  --brand-light: rgba(5, 150, 105, 0.14);
-  --brand-hover: #047857;
-  --brand-glow: rgba(5, 150, 105, 0.28);
-  --ambient-1: rgba(5, 150, 105, 0.11);
-  --ambient-2: rgba(16, 185, 129, 0.06);
-}
-.dark.persona-Sales_Bot_Mode, .dark .persona-Sales_Bot_Mode {
-  --bg-persona: #07130e;
-  --ambient-1: rgba(5, 150, 105, 0.20);
-  --ambient-2: rgba(16, 185, 129, 0.13);
 }
 
 /* RESET & BASE */

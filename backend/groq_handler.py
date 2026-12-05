@@ -731,11 +731,12 @@ def safe_groq_image_call(
 # --------------------
 # LLM router
 # --------------------
-def call_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: int = 3500) -> str:
+def call_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: Optional[int] = 3500) -> str:
     local_cfg = get_active_local_llm()
     if local_cfg is not None:
         logger.info("Routing request to Local LLM: %s", local_cfg.base_url)
-        msg = call_local_llm(local_cfg, messages, max_output_tokens=max_output_tokens)
+        local_limit = None if max_output_tokens in (None, 3500) else max_output_tokens
+        msg = call_local_llm(local_cfg, messages, max_output_tokens=local_limit)
         content = msg.get("content") if isinstance(msg, dict) else getattr(msg, "content", None)
         if content and str(content).strip():
             return str(content).strip()
@@ -906,13 +907,14 @@ def _try_stream_provider(stream_fn) -> Iterator[str]:
         raise ValueError("Received empty stream from provider.")
 
 
-def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: int = 3500) -> Iterator[str]:
+def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: Optional[int] = 3500) -> Iterator[str]:
     """Stream tokens from the first available provider, falling back before any token is emitted."""
     local_cfg = get_active_local_llm()
     if local_cfg is not None:
         logger.info("Streaming request to Local LLM: %s", local_cfg.base_url)
+        local_limit = None if max_output_tokens in (None, 3500) else max_output_tokens
         emitted = False
-        for delta in stream_local_llm(local_cfg, messages, max_output_tokens=max_output_tokens):
+        for delta in stream_local_llm(local_cfg, messages, max_output_tokens=local_limit):
             text = delta.get("content") if isinstance(delta, dict) else None
             if text:
                 emitted = True
@@ -977,14 +979,15 @@ def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: 
 # --------------------
 def call_llm_with_tools(
     messages: List[Dict[str, Any]],
-    max_output_tokens: int = 3500,
+    max_output_tokens: Optional[int] = 3500,
     max_rounds: int = 4,
 ) -> str:
     local_cfg = get_active_local_llm()
     if local_cfg is not None:
+        local_limit = None if max_output_tokens in (None, 3500) else max_output_tokens
         working = list(messages)
         for _ in range(max_rounds):
-            msg = call_local_llm(local_cfg, working, max_output_tokens=max_output_tokens, tools=TOOL_DEFINITIONS)
+            msg = call_local_llm(local_cfg, working, max_output_tokens=local_limit, tools=TOOL_DEFINITIONS)
             tool_calls = msg.get("tool_calls") or []
             if tool_calls:
                 working.append({
@@ -1059,16 +1062,17 @@ def call_llm_with_tools(
 
 def stream_llm_with_tools(
     messages: List[Dict[str, Any]],
-    max_output_tokens: int = 3500,
+    max_output_tokens: Optional[int] = 3500,
     max_rounds: int = 4,
 ) -> Iterator[Dict[str, Any]]:
     local_cfg = get_active_local_llm()
     if local_cfg is not None:
+        local_limit = None if max_output_tokens in (None, 3500) else max_output_tokens
         working = list(messages)
         for _ in range(max_rounds):
             emitted_text = False
             tool_calls_acc: Dict[int, Dict[str, str]] = {}
-            for delta in stream_local_llm(local_cfg, working, max_output_tokens=max_output_tokens, tools=TOOL_DEFINITIONS):
+            for delta in stream_local_llm(local_cfg, working, max_output_tokens=local_limit, tools=TOOL_DEFINITIONS):
                 text = delta.get("content")
                 if text:
                     emitted_text = True
@@ -1227,7 +1231,7 @@ def _prepare_generation(
 
     persona_key = characters.resolve(persona_key)
 
-    if is_user_rate_limited(user_ip, limit=20, period=60):
+    if get_active_local_llm() is None and is_user_rate_limited(user_ip, limit=20, period=60):
         return "direct", "Please slow down a bit. You've reached the message limit for the moment. Try again in one minute."
 
     # Run text safety checks only on actual text.
@@ -1367,7 +1371,13 @@ def _finalize_generation(raw_response: str, ctx: Dict[str, Any]) -> str:
         logger.warning("Dependency detection failed: %s", e)
 
     persona_key = ctx["persona_key"]
-    reply = polish_reply(raw_response, persona_key, ctx["mood"])
+    local_active = get_active_local_llm() is not None
+    reply = polish_reply(
+        raw_response,
+        persona_key,
+        ctx["mood"],
+        max_length=None if local_active else 1000,
+    )
 
     clean_user_message = ctx["clean_user_message"]
     lowered = clean_user_message.lower()
@@ -1375,16 +1385,17 @@ def _finalize_generation(raw_response: str, ctx: Dict[str, Any]) -> str:
     set_cached_response(ctx["cache_key"], reply, ttl=ttl)
 
     mem = ctx["mem"]
+    history_cap = 2000 if local_active else 500
     mem["conversations"].append(
         {
             "role": "user",
-            "msg": clean_user_message[:500] if clean_user_message else "[Image uploaded]",
+            "msg": clean_user_message[:history_cap] if clean_user_message else "[Image uploaded]",
         }
     )
     mem["conversations"].append(
         {
             "role": "assistant",
-            "msg": reply[:500],
+            "msg": reply[:history_cap],
         }
     )
 
@@ -1500,6 +1511,15 @@ def generate_response(
     user_ip: str = "anonymous",
     user_id: str = "anonymous",
 ) -> str:
+    if get_active_local_llm() is not None:
+        return generate_response_impl(
+            user_message=user_message,
+            persona_key=persona_key,
+            language=language,
+            image_path=image_path,
+            user_ip=user_ip,
+            user_id=user_id,
+        )
     return rate_limited_generate(
         user_ip=user_ip,
         user_message=user_message,

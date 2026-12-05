@@ -87,7 +87,7 @@ export default function LocalLlmSettingsModal({
           <div>
             <h2 id="local-llm-title">Local / Colab LLM Channel</h2>
             <p className="local-llm-subtitle">
-              Route all Personas, Assistant, Council, Streaming & Tools through your Colab + Ngrok or local OpenAI-compatible server.
+              Route Chatbot, Personas, Council, Streaming & Tools through your Google Colab (Ngrok) or local OpenAI-compatible server with no input, token, or timeout limits.
             </p>
           </div>
         </div>

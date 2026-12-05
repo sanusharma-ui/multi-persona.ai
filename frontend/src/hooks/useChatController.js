@@ -198,12 +198,13 @@ export default function useChatController(userId) {
   const sendMessage = (override) => {
     const text = typeof override === "string" ? override.trim() : input.trim();
     if ((!text && !imagePreview) || loading) return;
+    const localLlmEnabled = Boolean(localLlmConfig?.enabled && localLlmConfig?.baseUrl);
     const limit = isAssistant ? ASSISTANT_INPUT_LIMIT : 2000;
-    if (text.length > limit) {
+    if (!localLlmEnabled && text.length > limit) {
       setComposerError(`Keep your message within ${limit.toLocaleString("en-US")} characters.`);
       return;
     }
-    const preferred = ["neo", "rishi", "nyra"].filter((key) => PERSONAS.some((p) => p.key === key));
+    const preferred = ["neo", "pulse", "nyra"].filter((key) => PERSONAS.some((p) => p.key === key));
     const members = isCouncilMode && !imagePreview
       ? (preferred.length === 3 ? preferred : PERSONAS.slice(0, 3).map((p) => p.key))
       : [selectedPersona];

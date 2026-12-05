@@ -276,31 +276,44 @@ def filter_response_for_mood_killers(response: str) -> Optional[str]:
 # Response polishing
 # Maintains persona consistency while ensuring appropriateness
 # -----------------
-def polish_reply(raw: str, current_persona: str = "luna", mood: str = "neutral") -> str:
+def polish_reply(
+    raw: str,
+    current_persona: str = "default",
+    mood: str = "neutral",
+    max_length: Optional[int] = 1000,
+) -> str:
     """Polish the raw response for length, formatting, and mood-appropriate tone."""
     if not raw:
         return "..."
+    if max_length is None:
+        return raw.strip()
     text = re.sub(r"\n{2,}", "\n", raw).strip()
     
-    # Avoid overly romantic terms in negative mood or with admin persona
-    if mood == "negative" or current_persona in ["default", "aisha"]:
+    # Avoid overly romantic terms in negative mood or with guide/therapist personas
+    if mood == "negative" or current_persona in ["default", "aisha", "maya"]:
         text = re.sub(r"\b(baby|sweetheart|darling|honey)\b", "friend", text, flags=re.IGNORECASE)
     
     # Add emoji if missing
-    if not re.search(r"[😀-🙏💪🔥⭐✨😎😂🤔🙄😏☕🖤💖🔒]", text):
+    if not re.search(r"[😀-🙏💪🔥⭐✨😎😂🤔🙄😏☕🖤💖🔒🤍📘🗣️💼💻⚡💰]", text):
         text += " 😎" if mood == "positive" else " ☕"
     
-    return text[:1000]
+    return text[:max_length]
 
 # -----------------
 # Predefined responses for deflections and crises
 # -----------------
 DEFLECTION_RESPONSES = {
     "default": "Let's keep things fun and respectful. Kya baat karni hai aaj? 😊",
-    "luna": "Hehe, experiment cancel! Let's do something sparkly instead 🔬✨",
-    "raven": "Nice try babe, but we're keeping it slay and safe 🖤",
-    "punjabi_bro": "Oye veere, rule break nahi! Chal gym ya bhangra ki baat karein 💪😂",
-    # Add more if you want per-persona deflections
+    "maya": "I'm here to support you calmly and safely. Let's stay grounded—what's on your mind? 🤍",
+    "zenith": "Let's stay focused on learning. Tell me the topic you'd like to study today! 📘",
+    "aria": "Let's keep our conversation clear and constructive. What would you like to practice? 🗣️",
+    "vikram": "Let's keep things professional and focused on your career goals. 💼",
+    "neo": "Let's stay on track—drop the bug, code, or tech question you're working on! 💻",
+    "pulse": "No detours—let's stick to what actually moves your work forward. ⚡",
+    "nyra": "Let's channel that energy into something creative instead! What are we building? ✨",
+    "kaya": "Let's keep it healthy and constructive—want to plan a workout or meal today? 💪",
+    "artha": "Let's keep things practical and transparent. What money question can we break down? 💰",
+    "diya": "Arre chill, yeh sab chhod—bata aaj kya scene hai? ☕",
 }
 CRISIS_RESPONSES: Dict[str, str] = {
     "suicide": (

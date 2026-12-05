@@ -77,3 +77,115 @@ def test_local_llm_header_sets_context_in_stream_and_resets(api):
     res2 = client.post("/chat/stream?mode=default", json={"message": "Hi", "language": "en"})
     assert res2.status_code == 200
     assert seen[1] is None
+
+
+def test_call_local_llm_omits_max_tokens_by_default(monkeypatch):
+    from backend import local_llm
+
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "x" * 15000}}]}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            captured["timeout"] = kwargs.get("timeout")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, json=None):
+            captured["payload"] = json
+            return FakeResponse()
+
+    monkeypatch.setattr(local_llm.httpx, "Client", FakeClient)
+    monkeypatch.setattr(local_llm, "_resolve_model", lambda cfg: "colab-coder")
+
+    cfg = LocalLlmConfig(base_url="https://colab.ngrok-free.app")
+    msg = local_llm.call_local_llm(cfg, [{"role": "user", "content": "Generate a huge app"}])
+    assert len(msg["content"]) == 15000
+    assert "max_tokens" not in captured["payload"]
+    assert captured["timeout"].read is None
+
+
+def test_local_llm_removes_input_context_and_output_token_limits_in_assistant(api):
+    client, handler, _ = api
+    handler.is_user_rate_limited = Mock(return_value=True)
+    huge_code = "def fn():\n    return 1\n" * 3000  # > 50,000 chars
+    handler.call_llm_with_fallback = Mock(return_value=huge_code)
+    huge_history = [
+        {"role": "user" if i % 2 == 0 else "assistant", "content": "h" * 1500}
+        for i in range(90)  # > 80 turns & > 64,000 chars
+    ]
+
+    # Cloud mode rejects oversized prompt (422)
+    assert client.post("/assistant/chat", json={"message": huge_code, "history": []}).status_code == 422
+
+    # Local/Colab LLM mode accepts huge prompt, huge history, bypasses rate limit, and removes max_output_tokens cap
+    res = client.post(
+        "/assistant/chat",
+        json={"message": huge_code, "history": huge_history},
+        headers={"x-local-llm-url": "https://my-colab.ngrok-free.app"},
+    )
+    assert res.status_code == 200
+    assert res.json()["reply"] == huge_code
+    assert handler.call_llm_with_fallback.call_args.kwargs == {"max_output_tokens": None}
+    handler.is_user_rate_limited.assert_not_called()
+
+
+def test_local_llm_removes_chat_input_limit_and_reply_truncation(api, monkeypatch):
+    client, _, _ = api
+    from test_character_prompt_integration import handler as _unused  # noqa: F401
+    import importlib.util
+    from pathlib import Path
+    import groq
+    import dotenv
+
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: None)
+    monkeypatch.setattr(groq, "Groq", Mock())
+    monkeypatch.setenv("GROQ_API_KEY", "offline-test-placeholder")
+
+    # Cloud mode enforces 2000-char limit on /chat
+    assert client.post("/chat", json={"message": "x" * 2001}).status_code == 400
+    # Local LLM mode allows > 2000 chars on /chat
+    assert client.post(
+        "/chat",
+        json={"message": "x" * 5000},
+        headers={"x-local-llm-url": "https://my-colab.ngrok-free.app"},
+    ).status_code == 200
+
+    # Verify _finalize_generation does not truncate long replies when Local LLM is active
+    from backend import local_llm
+    spec = importlib.util.spec_from_file_location("backend._test_local_finalize", Path(__file__).parents[1] / "backend" / "groq_handler.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.set_cached_response = Mock()
+    mod.save_persona_memory = Mock()
+    long_code_reply = "```python\n" + ("print('ok')\n\n" * 200) + "```"
+    token = local_llm.set_active_local_llm(LocalLlmConfig(base_url="https://my-colab.ngrok-free.app"))
+    try:
+        out = mod._finalize_generation(
+            long_code_reply,
+            {
+                "persona_key": "neo",
+                "mood": "neutral",
+                "clean_user_message": "write big code",
+                "has_image": False,
+                "cache_key": "k",
+                "mem": {"user": {}, "conversations": []},
+                "user_id": "u1",
+            },
+        )
+        assert out == long_code_reply
+        assert len(out) > 2500
+    finally:
+        local_llm.reset_active_local_llm(token)

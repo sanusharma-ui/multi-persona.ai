@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
+from backend.local_llm import get_active_local_llm
+
 router = APIRouter(prefix="/assistant")
 MAX_INPUT = 20000
 MAX_CONTEXT = 64000
@@ -41,19 +43,30 @@ claiming professional certainty for medical, legal or financial decisions.
 
 class Turn(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=MAX_CONTEXT)
+    content: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_length(self):
+        if get_active_local_llm() is None and len(self.content) > MAX_CONTEXT:
+            raise ValueError("Conversation turn is too long.")
+        return self
 
 
 class AssistantRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=MAX_INPUT)
-    history: list[Turn] = Field(default_factory=list, max_length=80)
+    message: str = Field(min_length=1)
+    history: list[Turn] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_context(self):
         if not self.message.strip():
             raise ValueError("Message cannot be blank.")
-        if sum(len(turn.content) for turn in self.history) > MAX_CONTEXT:
-            raise ValueError("Conversation context is too long.")
+        if get_active_local_llm() is None:
+            if len(self.message) > MAX_INPUT:
+                raise ValueError("Message is too long.")
+            if len(self.history) > 80:
+                raise ValueError("Too many conversation turns.")
+            if sum(len(turn.content) for turn in self.history) > MAX_CONTEXT:
+                raise ValueError("Conversation context is too long.")
         if len(self.history) % 2 or any(
             turn.role != ("user" if index % 2 == 0 else "assistant")
             for index, turn in enumerate(self.history)
@@ -90,15 +103,17 @@ def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = Non
     # Lazy import keeps this module testable without initializing provider clients.
     import backend.groq_handler as groq_handler
 
-    if groq_handler.is_user_rate_limited(user_ip, limit=20, period=60):
+    local_cfg = get_active_local_llm()
+    if local_cfg is None and groq_handler.is_user_rate_limited(user_ip, limit=20, period=60):
         raise HTTPException(429, "Message limit reached. Please try again in one minute.")
+    max_tokens = None if local_cfg is not None else MAX_OUTPUT_TOKENS
     messages = _build_messages(payload, image_url)
     try:
         tool_caller = getattr(groq_handler, "call_llm_with_tools", None)
         if tool_caller is not None and not image_url:
-            reply = tool_caller(messages, max_output_tokens=MAX_OUTPUT_TOKENS)
+            reply = tool_caller(messages, max_output_tokens=max_tokens)
         else:
-            reply = groq_handler.call_llm_with_fallback(messages, max_output_tokens=MAX_OUTPUT_TOKENS)
+            reply = groq_handler.call_llm_with_fallback(messages, max_output_tokens=max_tokens)
         if not reply or not reply.strip():
             raise ValueError("Empty provider response")
         return {"reply": reply, "mode": "assistant", "display_name": "Assistant"}
@@ -108,11 +123,11 @@ def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = Non
 
 def stream_respond(payload: AssistantRequest, user_ip: str, image_url: str | None = None):
     import backend.groq_handler as groq_handler
-    from backend.local_llm import get_active_local_llm
 
-    if groq_handler.is_user_rate_limited(user_ip, limit=20, period=60):
-        raise HTTPException(429, "Message limit reached. Please try again in one minute.")
     local_cfg = get_active_local_llm()
+    if local_cfg is None and groq_handler.is_user_rate_limited(user_ip, limit=20, period=60):
+        raise HTTPException(429, "Message limit reached. Please try again in one minute.")
+    max_tokens = None if local_cfg is not None else MAX_OUTPUT_TOKENS
     messages = _build_messages(payload, image_url)
     headers = {
         "Cache-Control": "no-cache",
@@ -121,19 +136,19 @@ def stream_respond(payload: AssistantRequest, user_ip: str, image_url: str | Non
     }
 
     def event_stream():
-        from backend.local_llm import get_active_local_llm, reset_active_local_llm, set_active_local_llm
+        from backend.local_llm import reset_active_local_llm, set_active_local_llm
 
         chunks: list[str] = []
         token = set_active_local_llm(local_cfg)
         try:
             tool_streamer = getattr(groq_handler, "stream_llm_with_tools", None)
             if tool_streamer is not None and not image_url:
-                for event in tool_streamer(messages, max_output_tokens=MAX_OUTPUT_TOKENS):
+                for event in tool_streamer(messages, max_output_tokens=max_tokens):
                     if event.get("type") == "delta" and event.get("text"):
                         chunks.append(event["text"])
                     yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             else:
-                for delta in groq_handler.stream_llm_with_fallback(messages, max_output_tokens=MAX_OUTPUT_TOKENS):
+                for delta in groq_handler.stream_llm_with_fallback(messages, max_output_tokens=max_tokens):
                     chunks.append(delta)
                     yield f"data: {json.dumps({'type': 'delta', 'text': delta}, ensure_ascii=False)}\n\n"
             reply = "".join(chunks).strip()
@@ -159,7 +174,7 @@ def chat_stream(payload: AssistantRequest, request: Request):
 
 
 async def _parse_image_request(file: UploadFile, message: str, history: str) -> tuple[AssistantRequest, bytes]:
-    if len(history) > MAX_CONTEXT * 6 + 10000:
+    if get_active_local_llm() is None and len(history) > MAX_CONTEXT * 6 + 10000:
         raise HTTPException(400, "Conversation context is too long.")
     try:
         payload = AssistantRequest(message=message or "Describe this image.", history=json.loads(history))

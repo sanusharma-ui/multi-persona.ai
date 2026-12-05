@@ -39,7 +39,17 @@ def handler(monkeypatch, tmp_path):
     return module
 
 
-def test_prompt_keeps_identity_and_only_requested_lore(handler):
+@pytest.fixture
+def comic_cast(monkeypatch):
+    from backend.personas import PERSONAS, PERSONA_ALIASES
+
+    monkeypatch.setitem(PERSONAS["default"], "comic_key", "aisha")
+    monkeypatch.setitem(PERSONAS, "seven", {"name": "Seven", "comic_key": "seven", "system_prompt": "Seven."})
+    monkeypatch.setitem(PERSONAS, "mira_time", {"name": "Mira", "comic_key": "mira_time", "system_prompt": "Mira."})
+    monkeypatch.setitem(PERSONA_ALIASES, "mira", "mira_time")
+
+
+def test_prompt_keeps_identity_and_only_requested_lore(handler, comic_cast):
     normal, _ = handler.build_messages("Hi", "seven")
     assert "COMIC CANON:" not in normal[0]["content"]
     assert "CHARACTER SOUL" not in normal[0]["content"]
@@ -51,13 +61,13 @@ def test_prompt_keeps_identity_and_only_requested_lore(handler):
     assert '"section": "story_arc"' not in system
 
 
-def test_alias_uses_canonical_memory_and_lore(handler):
+def test_alias_uses_canonical_memory_and_lore(handler, comic_cast):
     messages, _ = handler.build_messages("Where do you live?", "mira", user_id="reader")
     handler.load_persona_memory.assert_called_once_with("mira_time", user_id="reader")
     assert '"character": "mira_time"' in messages[0]["content"]
 
 
-def test_lore_bypasses_web_but_general_knowledge_does_not(handler):
+def test_lore_bypasses_web_but_general_knowledge_does_not(handler, comic_cast):
     handler.generate_response_impl("Where does Seven live?", "default")
     handler.fetch_knowledge_context.assert_not_called()
     messages = handler.call_llm_with_fallback.call_args.args[0]
@@ -66,7 +76,7 @@ def test_lore_bypasses_web_but_general_knowledge_does_not(handler):
     handler.fetch_knowledge_context.assert_called_once_with("What is photosynthesis?")
 
 
-def test_changed_lore_invalidates_response_cache(handler, monkeypatch):
+def test_changed_lore_invalidates_response_cache(handler, comic_cast, monkeypatch):
     from backend import comic
 
     # Keep conversation/emotion fixed so only the changed canon can alter the key.

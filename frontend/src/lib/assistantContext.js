@@ -3,7 +3,7 @@ export const ASSISTANT_CONTEXT_LIMIT = 64000;
 
 // Only complete visible pairs belong in context. Retry replaces a turn, so exclude
 // that turn and everything after it. Never mix persona messages into this payload.
-export function assistantContext(messages, retryId = null) {
+export function assistantContext(messages, retryId = null, { unlimited = false } = {}) {
   const end = retryId ? messages.findIndex((message) => message.id === retryId) : messages.length;
   const pairs = [];
   let user = null;
@@ -18,6 +18,9 @@ export function assistantContext(messages, retryId = null) {
       }
       user = null;
     }
+  }
+  if (unlimited) {
+    return pairs.flat();
   }
   let size = 0;
   const recent = [];

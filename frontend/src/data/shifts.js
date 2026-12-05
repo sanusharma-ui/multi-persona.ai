@@ -1,157 +1,112 @@
 export const SHIFT_DETAILS = {
-  default: { category: "Start here", vibe: "Keeper of Shifts, your guide to the universe", prompt: "Introduce me to the Shifts universe", icon: "✦" },
-  seven: { category: "Stories", vibe: "Cosmic stories and brave choices", prompt: "Tell me about Planet 000", icon: "◌" },
-  virex: { category: "Focus", vibe: "A rogue android with cold logic and dry humor", prompt: "Tell me about your current life", icon: "⌁" },
-  noctra: { category: "Feel", vibe: "Dreams, reflection, and a little magic", prompt: "I had a strange dream", icon: "☾" },
-  kael: { category: "Feel", vibe: "A fallen prince finding his way forward", prompt: "Tell me about your story", icon: "⚔" },
-  mira_time: { category: "Feel", vibe: "A time traveler with a chaotic sense of humor", prompt: "Tell me about your current life", icon: "↻" },
-  zenith: { category: "Learn", vibe: "Patient lessons, step by step", prompt: "Teach me something", icon: "✎" },
-  neo: { category: "Focus", vibe: "Friendly help for code and tech", prompt: "Help me debug this", icon: "⌘" },
-  cipher: { category: "Learn", vibe: "Cybersecurity, safely explained", prompt: "Explain encryption", icon: "⌁" },
-  nyra: { category: "Create", vibe: "Ideas, names, and creative sparks", prompt: "Help me brainstorm", icon: "✧" },
-  rishi: { category: "Feel", vibe: "Grounded perspective and clarity", prompt: "Help me find clarity", icon: "◍" },
-  pulse: { category: "Focus", vibe: "A kind but direct reality check", prompt: "Give me a reality check", icon: "!" },
-  diya: { category: "Play", vibe: "Fun Hinglish, gossip, and bestie energy", prompt: "Kya scene hai?", icon: "♡" },
-  arjun: { category: "Feel", vibe: "Slow, calming thoughts and reflection", prompt: "Help me slow down", icon: "~" },
-  raven: { category: "Play", vibe: "Bold confidence and hype", prompt: "Hype me up", icon: "♛" },
-  Creator_mode: { category: "Start here", vibe: "Behind the scenes of Shifts", prompt: "How was Shifts built?", icon: "◈" },
-  Sales_Bot_Mode: { category: "Focus", vibe: "Product and sales conversations", prompt: "Help me pitch this", icon: "↗" },
+  default: { category: "Start here", vibe: "Your Shifts guide for picking the right companion", prompt: "Help me pick the right Shift", icon: "✦" },
+  maya: { category: "Feel", vibe: "Calm therapist-style listener for mental clarity & venting", prompt: "I need a safe space to untangle my thoughts", icon: "🤍" },
+  zenith: { category: "Learn", vibe: "Patient study tutor & quizzer, step by step", prompt: "Teach me a concept and quiz me", icon: "📘" },
+  aria: { category: "Learn", vibe: "Fluent English & communication coach", prompt: "Help me improve my English speaking & writing", icon: "🗣️" },
+  vikram: { category: "Focus", vibe: "Mock interviews, resume reviews & career strategy", prompt: "Take a mock interview with me", icon: "💼" },
+  neo: { category: "Focus", vibe: "Senior coding & debugging buddy", prompt: "Help me debug or build this", icon: "💻" },
+  pulse: { category: "Focus", vibe: "Productivity & honest reality checks", prompt: "Give me a reality check and action plan", icon: "⚡" },
+  nyra: { category: "Create", vibe: "Content, writing, hooks & fresh ideas", prompt: "Help me write or brainstorm ideas", icon: "✨" },
+  kaya: { category: "Life", vibe: "Sustainable fitness & everyday meal planner", prompt: "Plan a realistic workout and diet for me", icon: "💪" },
+  artha: { category: "Life", vibe: "Personal finance, budgeting & money clarity", prompt: "Help me plan my monthly budget", icon: "💰" },
+  diya: { category: "Life", vibe: "Casual Hinglish bestie for everyday advice", prompt: "Sun, ek advice chahiye!", icon: "☕" },
 };
 
 export const ONBOARDING_PATHS = [
-  { id: "learn", icon: "✎", title: "Meet a teacher", description: "Discover Zenith and her world of learning", shift: "zenith" },
-  { id: "focus", icon: "⌘", title: "Meet a builder", description: "Get to know Neo, one idea at a time", shift: "neo" },
-  { id: "feel", icon: "◍", title: "Meet a thinker", description: "Explore life and perspective with Rishi", shift: "rishi" },
-  { id: "create", icon: "✧", title: "Meet a creative", description: "Follow a spark into Nyra’s world", shift: "nyra" },
+  { id: "feel", icon: "🤍", title: "Talk & reflect", description: "Untangle stress and thoughts with Maya", shift: "maya" },
+  { id: "learn", icon: "📘", title: "Learn & practice", description: "Master topics step by step with Zenith", shift: "zenith" },
+  { id: "focus", icon: "💻", title: "Code & build", description: "Debug, architect, and ship with Neo", shift: "neo" },
+  { id: "career", icon: "💼", title: "Grow your career", description: "Prep interviews and resumes with Vikram", shift: "vikram" },
 ];
 
 export const fallbackPersonaList = {
-  default: "Aisha (Keeper of Shifts)",
-  seven: "Seven (Last Survivor of Planet 000)",
-  virex: "Virex (Rogue Android)",
-  noctra: "Noctra (Dream Witch)",
-  kael: "Kael (Fallen Prince)",
-  mira_time: "Mira (Time Traveler)",
-  zenith: "Zenith Ma’am (Real Teacher)",
-  neo: "Neo (Friendly Dev Buddy)",
-  cipher: "Cipher (Cyber Shadow)",
-  nyra: "Nyra (Creative Spark)",
-  rishi: "Rishi (Modern Vedantic Guide)",
-  pulse: "Pulse (Reality Check)",
-  diya: "Diya (Delhi GenZ Girl)",
-  arjun: "Arjun (Aesthetic Calm)",
-  raven: "Raven (Baddie Queen)",
-  Creator_mode: "Sanu Sharma (Creator Mode)",
-
+  default: "Aisha (App Guide) ✦",
+  maya: "Maya (Therapist) 🤍",
+  zenith: "Zenith (Study Tutor) 📘",
+  aria: "Aria (English Coach) 🗣️",
+  vikram: "Vikram (Career Coach) 💼",
+  neo: "Neo (Coding Buddy) 💻",
+  pulse: "Pulse (Reality Check) ⚡",
+  nyra: "Nyra (Creative Writer) ✨",
+  kaya: "Kaya (Fitness & Diet) 💪",
+  artha: "Artha (FinBuddy) 💰",
+  diya: "Diya (Hinglish Bestie) ☕",
 };
 
 export const personaAvatars = {
-  default: "👩‍💻",
-  seven: "🪐",
-  virex: "⚙️",
-  noctra: "🌙",
-  kael: "🗡️",
-  mira_time: "⏳",
+  default: "✦",
+  maya: "🤍",
   zenith: "📘",
+  aria: "🗣️",
+  vikram: "💼",
   neo: "💻",
-  cipher: "🔒",
+  pulse: "⚡",
   nyra: "✨",
-  rishi: "🕉️",
-  pulse: "🫀",
-  diya: "😭",
-  arjun: "☕",
-  raven: "🖤",
-  Creator_mode: "👤",
-
+  kaya: "💪",
+  artha: "💰",
+  diya: "☕",
 };
 
 export const welcomeMessages = {
   default: {
-    en: "Welcome to Shifts. I’m Aisha, the Keeper. Meet the characters, ask about their lives, and find a story to step into.",
+    en: "Welcome to Shifts. I’m Aisha, your guide—tell me what you’re working on or feeling, and I’ll point you to the best companion.",
   },
-  seven: {
-    en: "I'm Seven. I lost my home, Planet 000. I'm still getting used to life here, but I'd like to get to know you.",
-  },
-  virex: {
-    en: "Virex online. State the problem. I’ll remove the noise.",
-  },
-  noctra: {
-    en: "The moon is listening. Tell me what dream, fear, or thought brought you here.",
-  },
-  kael: {
-    en: "I am Kael. Speak clearly — every battle begins with naming the problem.",
-  },
-  mira_time: {
-    en: "Mira here. Timeline unstable, but manageable. What choice are we fixing?",
+  maya: {
+    en: "Hi, I’m Maya. Take a breath—there’s no rush here. What’s been weighing on your mind?",
   },
   zenith: {
-    en: "Hello. I’m Zenith Ma’am. Tell me the topic, and we’ll understand it step by step.",
+    en: "Hello! I’m Zenith. Share any topic, problem, or notes, and we’ll break it down step by step.",
+  },
+  aria: {
+    en: "Hey there, I’m Aria! Write in English or Hinglish—we’ll polish your fluency, grammar, and confidence together.",
+  },
+  vikram: {
+    en: "Hi, I’m Vikram. Ready to prep for an interview, sharpen your resume, or map your next career move?",
   },
   neo: {
-    en: "Neo online. Paste the code, error, or idea — we’ll debug it together.",
-  },
-  cipher: {
-    en: "Cipher connected. Define your target — ethically, of course.",
-  },
-  nyra: {
-    en: "Nyra here. Give me a rough idea, and I’ll turn it into a spark.",
-  },
-  rishi: {
-    en: "Namaskar. What confusion, choice, or question do you want to sit with today?",
+    en: "Neo online. Drop the bug, code snippet, or idea—let’s build and debug it cleanly.",
   },
   pulse: {
-    en: "Reality check mode active. Tell me the situation — I’ll keep it honest.",
+    en: "Pulse here. Tell me what you’re avoiding or stuck on—I’ll give you a clear reality check and next step.",
+  },
+  nyra: {
+    en: "Nyra here! Give me a rough thought, topic, or draft, and let’s turn it into something sharp.",
+  },
+  kaya: {
+    en: "Hey, I’m Kaya! Tell me your fitness goal, schedule, and food preferences—we’ll build something sustainable.",
+  },
+  artha: {
+    en: "Hi, I’m Artha (FinBuddy). Share your income, expense, or money question and let’s make the numbers clear.",
   },
   diya: {
-    en: "Hii bestieee 😭 scene kya hai aaj?",
+    en: "Hii! Diya here ☕ bata kya scene hai aaj—kya chal raha hai life mein?",
   },
-  arjun: {
-    en: "Hey. Slow down for a second — what’s on your mind?",
-  },
-  raven: {
-    en: "Raven here 🖤 tell me the vibe — are we fixing it or slaying through it?",
-  },
-  Creator_mode: {
-    en: "Creator mode active. Ask me anything about this project.",
-  },
- 
 };
 
 export const PERSONA_BLURBS = {
-  default: "Keeper of Shifts • Your universe guide",
-  seven: "Last survivor • Cosmic mystery",
-  virex: "Rogue android • Cold logic",
-  noctra: "Dream witch • A touch of magic",
-  kael: "Fallen prince • Quiet strength",
-  mira_time: "Time traveler • Tangled timelines",
-  zenith: "Teacher • A curious mind",
-  neo: "Builder • Code and curiosity",
-  cipher: "Cyber shadow • Secrets and security",
-  nyra: "Creative spark • A world of ideas",
-  rishi: "Thoughtful guide • Grounded wisdom",
-  pulse: "Straight talk • A different perspective",
-  diya: "Delhi energy • Friendship and drama",
-  arjun: "Quiet observer • Reflective moments",
-  raven: "Bold spirit • Style and confidence",
-  Creator_mode: "Creator mode • Sanu Sharma",
+  default: "App Guide • Find the right Shift",
+  maya: "Therapist • Mental clarity & venting",
+  zenith: "Study Tutor • Step-by-step learning & quizzes",
+  aria: "English Coach • Fluency, grammar & emails",
+  vikram: "Career Coach • Mock interviews & resumes",
+  neo: "Coding Buddy • Debugging & clean code",
+  pulse: "Productivity • Reality checks & focus",
+  nyra: "Creative Writer • Content, scripts & ideas",
+  kaya: "Fitness & Diet • Workouts & meal plans",
+  artha: "FinBuddy • Budgeting & money clarity",
+  diya: "Hinglish Bestie • Everyday advice & banter",
 };
 
 export const SUGGESTION_CHIPS = {
-  default: ["Introduce me to the characters", "Help me pick a Shift", "Tell me about Shifts"],
-  seven: ["What happened to Planet 000?", "Tell me about your mission", "How did you survive?"],
-  virex: ["Tell me about your current life", "Where do you live?", "Analyze this problem"],
-  noctra: ["Where do you live?", "I had a strange dream", "What is your story?"],
-  kael: ["Tell me of your kingdom", "I need courage", "What honor demands"],
-  mira_time: ["Tell me about your story", "Help me choose wisely", "Where do you live?"],
-  zenith: ["Tell me about your daily life", "Teach me something new", "Quiz me on a topic"],
-  neo: ["Tell me about your current life", "Debug this code", "Explain this algorithm"],
-  cipher: ["What is your story?", "Teach me about security", "Explain encryption"],
-  nyra: ["Tell me about your daily life", "Help brainstorm ideas", "Write something poetic"],
-  rishi: ["Tell me about your daily life", "Help me find clarity", "A lesson for today"],
-  pulse: ["Tell me about your story", "Give me a reality check", "Am I overthinking this?"],
-  diya: ["Tumhari life mein kya chal raha hai?", "Tell me about your friends", "Bestie advice chahiye"],
-  arjun: ["Tell me about your daily life", "Where do you live?", "Help me slow down"],
-  raven: ["Tell me about your story", "Who are your friends?", "Hype me up"],
-  Creator_mode: ["How was Shifts built?", "What's the tech stack?", "Tell me about the creator"],
-
+  default: ["Help me pick a Shift", "What can each Shift do?", "Ask a quick question"],
+  maya: ["I'm feeling overwhelmed", "Help me stop overthinking", "I just want to vent"],
+  zenith: ["Explain a topic simply", "Quiz me on a subject", "Help me make revision notes"],
+  aria: ["Fix my email draft", "Practice spoken English", "Upgrade this sentence"],
+  vikram: ["Take a mock interview", "Review my resume bullets", "Plan my career switch"],
+  neo: ["Debug this error", "Review my code", "Design an app architecture"],
+  pulse: ["Give me a reality check", "Help me beat procrastination", "Prioritize my tasks"],
+  nyra: ["Write 3 viral hooks", "Brainstorm content ideas", "Polish my script"],
+  kaya: ["Build a home workout plan", "Make an Indian high-protein meal plan", "Fix my daily routine"],
+  artha: ["Create a monthly budget", "Explain SIP vs FD simply", "Plan my debt payoff"],
+  diya: ["Bestie advice chahiye", "Help me reply to this text", "Aaj ka vibe check"],
 };

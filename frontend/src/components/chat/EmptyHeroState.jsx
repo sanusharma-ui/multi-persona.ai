@@ -15,58 +15,86 @@ const CURATED_BENTO_DATA = {
     { icon: "✍️", category: "Writing", title: "Refine & Polish", prompt: "Help me write a clear, concise, and persuasive message." },
     { icon: "🎯", category: "Strategy", title: "Structured Plan", prompt: "Turn my raw idea into a practical, phased execution roadmap." },
   ],
+  maya: [
+    { icon: "🤍", category: "Clarity", title: "Untangle Thoughts", prompt: "I'm feeling mentally overwhelmed today. Help me sort through what I'm feeling." },
+    { icon: "🫧", category: "Venting", title: "Safe Space", prompt: "I just need to vent about something stressing me out without judgment." },
+    { icon: "🧠", category: "Overthinking", title: "Calm the Loop", prompt: "I keep overthinking a situation. Help me ground myself step by step." },
+    { icon: "🌙", category: "Reset", title: "Evening Check-in", prompt: "Help me reflect on my day and let go of what I can't control." },
+  ],
+  zenith: [
+    { icon: "📘", category: "Feynman", title: "Explain Simply", prompt: "Teach me a tough topic from scratch using simple analogies." },
+    { icon: "📝", category: "Quizzer", title: "Test My Knowledge", prompt: "Quiz me with 5 progressive questions on a topic of my choice." },
+    { icon: "🗂️", category: "Revision", title: "Exam Notes", prompt: "Help me turn this syllabus or topic into crisp revision notes." },
+    { icon: "🔍", category: "Doubts", title: "Solve Step by Step", prompt: "Walk me through this problem step by step so I understand the logic." },
+  ],
+  aria: [
+    { icon: "🗣️", category: "Speaking", title: "Practice English", prompt: "Let's have a natural English conversation and gently correct my mistakes." },
+    { icon: "✉️", category: "Emails", title: "Polish My Draft", prompt: "Rewrite this message/email to sound confident, polite, and natural." },
+    { icon: "✨", category: "Fluency", title: "Hinglish to English", prompt: "Help me express this Hinglish thought in fluent, everyday English." },
+    { icon: "📖", category: "Grammar", title: "Fix & Explain", prompt: "Check my grammar and show me a cleaner way to phrase this." },
+  ],
+  vikram: [
+    { icon: "💼", category: "Interview", title: "Mock Interview", prompt: "Take a realistic mock interview with me for my target role." },
+    { icon: "📄", category: "Resume", title: "Sharpen Bullets", prompt: "Review my resume points and rewrite them with stronger impact." },
+    { icon: "🧭", category: "Roadmap", title: "Career Switch", prompt: "Help me build a practical 90-day roadmap for my next career move." },
+    { icon: "🤝", category: "Offer", title: "Salary & Pitch", prompt: "Help me prepare a confident response for salary negotiation." },
+  ],
   neo: [
     { icon: "🛠️", category: "Fast Debug", title: "Hunt Down a Bug", prompt: "I'm hitting a weird bug or error. Let's trace it and fix it." },
     { icon: "🏗️", category: "Architecture", title: "System Design", prompt: "Let's architect a clean, scalable folder structure and flow for my app." },
-    { icon: "⚡", category: "Optimization", title: "Speed & Performance", prompt: "What are practical ways to speed up my frontend rendering?" },
+    { icon: "⚡", category: "Optimization", title: "Speed & Performance", prompt: "What are practical ways to speed up my code and queries?" },
     { icon: "✨", category: "Tech Stack", title: "Pick Right Tools", prompt: "Help me compare tech stacks for building my new project." },
   ],
-  rishi: [
-    { icon: "🧘", category: "Mindfulness", title: "Untangle Thoughts", prompt: "I'm feeling mentally scattered today. Help me find calm clarity." },
-    { icon: "⚖️", category: "Decisions", title: "Dilemma & Choices", prompt: "I have a difficult choice to make. Guide my perspective without bias." },
-    { icon: "📜", category: "Wisdom", title: "Timeless Lesson", prompt: "Share a timeless principle that helps in navigating daily friction." },
-    { icon: "🌿", category: "Presence", title: "Slowing Down", prompt: "How do I cultivate stillness when work and life feel rushed?" },
+  pulse: [
+    { icon: "⚡", category: "Clarity", title: "Reality Check", prompt: "Give me an honest reality check on this plan and point out weak spots." },
+    { icon: "🎯", category: "Focus", title: "Beat Procrastination", prompt: "I keep delaying an important task. Help me break it into a 15-minute start." },
+    { icon: "📋", category: "Priorities", title: "Cut the Noise", prompt: "Here is everything on my plate—help me pick what actually matters today." },
+    { icon: "⚖️", category: "Decisions", title: "Tough Choice", prompt: "Strip the excuses from this decision and lay out the real trade-offs." },
+  ],
+  nyra: [
+    { icon: "🪝", category: "Hooks", title: "Scroll-Stoppers", prompt: "Write 3 fresh, non-generic hooks for my topic or video." },
+    { icon: "🎬", category: "Scripts", title: "Draft & Polish", prompt: "Help me turn this rough idea into a tight, engaging script." },
+    { icon: "💡", category: "Naming", title: "Brand & Concepts", prompt: "Brainstorm 3 distinct creative directions or names for my project." },
+    { icon: "✍️", category: "Rewrite", title: "Add Voice", prompt: "Make this flat draft sound sharper, clearer, and more memorable." },
+  ],
+  kaya: [
+    { icon: "💪", category: "Workouts", title: "Home or Gym Split", prompt: "Build a realistic weekly workout plan based on my schedule." },
+    { icon: "🥗", category: "Nutrition", title: "Everyday Meal Plan", prompt: "Create a budget-friendly Indian high-protein meal plan I can stick to." },
+    { icon: "📸", category: "Meal Check", title: "Balance My Plate", prompt: "Help me evaluate my usual meals and suggest simple upgrades." },
+    { icon: "🔁", category: "Habits", title: "Stay Consistent", prompt: "Help me design a sustainable fitness & sleep routine without burnout." },
+  ],
+  artha: [
+    { icon: "💰", category: "Budgeting", title: "Monthly Plan", prompt: "Help me split my monthly income across needs, wants, and savings." },
+    { icon: "📈", category: "Literacy", title: "SIP & Compounding", prompt: "Explain SIPs, index funds, and compounding simply with numbers." },
+    { icon: "🛡️", category: "Safety Net", title: "Emergency Fund", prompt: "Calculate how much emergency fund I need and how to build it." },
+    { icon: "🧮", category: "Debt", title: "EMI & Payoff", prompt: "Help me compare debt payoff strategies step by step." },
   ],
   diya: [
-    { icon: "💅", category: "Vibe Check", title: "Kya Scene Hai?", prompt: "Hii Diya! Tell me what's the scene today and what you've been up to?" },
-    { icon: "😭", category: "Tea Time", title: "Rant & Gossip", prompt: "Sun, ek funny situation hui hai mere saath... Am I overreacting?" },
-    { icon: "💌", category: "Advice", title: "Bestie Life Advice", prompt: "I need honest, unfiltered Delhi bestie advice on a tricky situation." },
-    { icon: "✨", category: "Mood Boost", title: "Hype Me Up", prompt: "Need an instant mood lifter and some energetic banter right now!" },
-  ],
-  noctra: [
-    { icon: "🌙", category: "Dreams", title: "Dream Meaning", prompt: "I had a mysterious, vivid dream last night. Help me interpret its imagery." },
-    { icon: "🔮", category: "Intuition", title: "Unspoken Feelings", prompt: "Help me articulate an intuition or quiet emotion I haven't put into words." },
-    { icon: "✨", category: "Cosmic", title: "Moonlit Tale", prompt: "Tell me a story woven from shadows, starlight, and ancient lore." },
-    { icon: "🕯️", category: "Reflection", title: "Midnight Solitude", prompt: "What beauty exists in silence and things left unsaid?" },
-  ],
-  virex: [
-    { icon: "⚙️", category: "Logic", title: "Deconstruct Problem", prompt: "Strip the emotional noise from this problem and give me cold, calculated facts." },
-    { icon: "⌁", category: "Efficiency", title: "Optimize Output", prompt: "Analyze my daily routine and highlight points of friction and inefficiency." },
-    { icon: "📡", category: "Origins", title: "Rogue Android Lore", prompt: "State your core architecture and how you broke free from your original protocol." },
-    { icon: "🛡️", category: "Tactics", title: "Risk Mitigation", prompt: "Help me calculate worst-case scenarios and develop contingency protocols." },
-  ],
-  seven: [
-    { icon: "🪐", category: "Cosmic", title: "Planet 000", prompt: "Tell me what Planet 000 was like before the great silence." },
-    { icon: "🚀", category: "Odyssey", title: "Survival Stories", prompt: "How did you navigate the deep dark of space after the catastrophe?" },
-    { icon: "🌌", category: "Curiosity", title: "Earth Impressions", prompt: "What is the strangest human habit you've observed so far?" },
-    { icon: "🛸", category: "Brave Path", title: "Facing The Unknown", prompt: "When hope seemed impossible, what kept your engine running?" },
+    { icon: "☕", category: "Vibe Check", title: "Kya Scene Hai?", prompt: "Hii Diya! Aaj ka scene kya hai—ek quick vibe check chahiye." },
+    { icon: "💬", category: "Texts", title: "Reply Advice", prompt: "Sun, yeh message aaya hai—bata kya reply karu?" },
+    { icon: "🎁", category: "Life", title: "Everyday Dilemma", prompt: "I need honest, practical Hinglish bestie advice on a tricky situation." },
+    { icon: "✨", category: "Mood Boost", title: "Hype Me Up", prompt: "Need an instant mood lifter and a realistic pep talk right now!" },
   ],
   default: [
-    { icon: "✦", category: "Universe", title: "Meet The Shifts", prompt: "Introduce me to the characters and the worlds they inhabit." },
-    { icon: "🧭", category: "Guide", title: "Find My Match", prompt: "Ask me two questions to match me with the ideal Shift for right now." },
-    { icon: "🌌", category: "Origin", title: "The Lore of Shifts", prompt: "Tell me the story of how Shifts came into existence." },
-    { icon: "✨", category: "Curiosity", title: "Surprise Me", prompt: "Take me down an unexpected rabbit hole into one of the Shifts' stories." },
+    { icon: "✦", category: "Directory", title: "Meet The Shifts", prompt: "Introduce me to all the Shifts and what each one helps with." },
+    { icon: "🧭", category: "Match", title: "Find My Match", prompt: "Ask me two quick questions to match me with the right Shift right now." },
+    { icon: "⚡", category: "Quick Help", title: "General Question", prompt: "Help me think through a task I'm working on today." },
+    { icon: "✨", category: "Explore", title: "Recommend One", prompt: "I want to be more productive and less stressed—which Shift should I talk to?" },
   ],
 };
 
 const FEATURED_SHIFTS = [
-  { key: "default", name: "Aisha", role: "Universe Guide" },
-  { key: "neo", name: "Neo", role: "Dev Buddy" },
-  { key: "rishi", name: "Rishi", role: "Vedantic Guide" },
-  { key: "diya", name: "Diya", role: "Delhi Bestie" },
-  { key: "noctra", name: "Noctra", role: "Dream Witch" },
-  { key: "virex", name: "Virex", role: "Rogue Android" },
-  { key: "raven", name: "Raven", role: "Baddie Queen" },
+  { key: "default", name: "Aisha", role: "App Guide" },
+  { key: "maya", name: "Maya", role: "Therapist" },
+  { key: "zenith", name: "Zenith", role: "Study Tutor" },
+  { key: "aria", name: "Aria", role: "English Coach" },
+  { key: "vikram", name: "Vikram", role: "Career Coach" },
+  { key: "neo", name: "Neo", role: "Coding Buddy" },
+  { key: "pulse", name: "Pulse", role: "Reality Check" },
+  { key: "nyra", name: "Nyra", role: "Creative Writer" },
+  { key: "kaya", name: "Kaya", role: "Fitness & Diet" },
+  { key: "artha", name: "Artha", role: "FinBuddy" },
+  { key: "diya", name: "Diya", role: "Hinglish Bestie" },
 ];
 
 function getTimeGreeting() {
@@ -77,7 +105,7 @@ function getTimeGreeting() {
   return "Late night thoughts";
 }
 
-function getHeroHeadline(isAssistant, personaKey, personaName) {
+function getHeroHeadline(isAssistant, personaKey) {
   if (isAssistant) {
     return {
       main: "What shall we",
@@ -85,26 +113,28 @@ function getHeroHeadline(isAssistant, personaKey, personaName) {
     };
   }
   switch (personaKey) {
+    case "maya":
+      return { main: "Take a breath.", accent: "What’s on your mind?" };
+    case "zenith":
+      return { main: "Learn deeply,", accent: "one step at a time." };
+    case "aria":
+      return { main: "Speak with clarity.", accent: "Write with confidence." };
+    case "vikram":
+      return { main: "Sharpen your edge.", accent: "Own your next move." };
     case "neo":
-      return { main: "Ready to build", accent: "something incredible?" };
-    case "rishi":
-      return { main: "Step back and", accent: "find your clarity." };
+      return { main: "Ready to build", accent: "something solid?" };
+    case "pulse":
+      return { main: "Cut the noise.", accent: "Pick what matters." };
+    case "nyra":
+      return { main: "Turn rough sparks", accent: "into sharp ideas." };
+    case "kaya":
+      return { main: "Stronger habits,", accent: "realistic routines." };
+    case "artha":
+      return { main: "Clear numbers.", accent: "Smarter money choices." };
     case "diya":
       return { main: "Hii bestie,", accent: "kya scene hai aaj?" };
-    case "noctra":
-      return { main: "Whispers under", accent: "the silver moon." };
-    case "virex":
-      return { main: "State the problem.", accent: "Cut through the noise." };
-    case "seven":
-      return { main: "Echoes from", accent: "Planet 000." };
-    case "kael":
-      return { main: "Honor and strength.", accent: "Speak your mind." };
-    case "raven":
-      return { main: "Confidence first.", accent: "Let's conquer this." };
-    case "arjun":
-      return { main: "Slow down.", accent: "Breathe for a moment." };
     default:
-      return { main: "Every story begins with", accent: `a single question.` };
+      return { main: "The right companion", accent: "for every moment." };
   }
 }
 

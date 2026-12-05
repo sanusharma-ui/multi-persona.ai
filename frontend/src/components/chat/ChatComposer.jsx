@@ -209,7 +209,7 @@ export default function ChatComposer({
             className={`quick-btn council-toggle ${isCouncilMode ? "active" : ""}`}
             onClick={() => setIsCouncilMode((value) => !value)}
             disabled={loading || isStreaming}
-            title="Ask Neo, Rishi, and Nyra for three distinct perspectives"
+            title="Ask Neo, Pulse, and Nyra for three distinct perspectives"
           >
             <span className="council-spark">✦</span>
             <span>Council {isCouncilMode ? "Active" : "Off"}</span>

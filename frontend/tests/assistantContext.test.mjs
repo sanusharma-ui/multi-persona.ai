@@ -28,3 +28,8 @@ test("context is limited to forty pairs and excludes old image data", () => {
   assert.match(context[78].content, /not retained/);
   assert.ok(!JSON.stringify(context).includes("base64"));
 });
+test("unlimited mode preserves all pairs beyond default limits", () => {
+  const history = Array.from({ length: 45 }, (_, i) => pair(i, "x".repeat(2000))).flat();
+  const context = assistantContext(history, null, { unlimited: true });
+  assert.equal(context.length, 90);
+});

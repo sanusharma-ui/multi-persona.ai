@@ -10,7 +10,7 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-LOCAL_LLM_TIMEOUT = 120.0
+LOCAL_LLM_TIMEOUT = httpx.Timeout(connect=15.0, read=None, write=60.0, pool=15.0)
 
 
 @dataclass(frozen=True)
@@ -104,7 +104,7 @@ def _resolve_model(config: LocalLlmConfig) -> str:
 def call_local_llm(
     config: LocalLlmConfig,
     messages: List[Dict[str, Any]],
-    max_output_tokens: int = 3500,
+    max_output_tokens: Optional[int] = None,
     tools: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     model = _resolve_model(config)
@@ -113,9 +113,10 @@ def call_local_llm(
         "messages": messages,
         "temperature": 0.7,
         "top_p": 0.9,
-        "max_tokens": max_output_tokens,
         "stream": False,
     }
+    if max_output_tokens is not None and max_output_tokens > 0:
+        payload["max_tokens"] = max_output_tokens
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
@@ -139,7 +140,7 @@ def call_local_llm(
 def stream_local_llm(
     config: LocalLlmConfig,
     messages: List[Dict[str, Any]],
-    max_output_tokens: int = 3500,
+    max_output_tokens: Optional[int] = None,
     tools: Optional[List[Dict[str, Any]]] = None,
 ) -> Iterator[Dict[str, Any]]:
     model = _resolve_model(config)
@@ -148,9 +149,10 @@ def stream_local_llm(
         "messages": messages,
         "temperature": 0.7,
         "top_p": 0.9,
-        "max_tokens": max_output_tokens,
         "stream": True,
     }
+    if max_output_tokens is not None and max_output_tokens > 0:
+        payload["max_tokens"] = max_output_tokens
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = "auto"

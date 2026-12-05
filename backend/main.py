@@ -203,7 +203,7 @@ def chat(payload: ChatRequest, mode: str = "default", reset: bool = False, req: 
     if not payload.message.strip():
         raise HTTPException(status_code=400, detail="Empty message!")
 
-    if len(payload.message) > MAX_CHARS:
+    if get_active_local_llm() is None and len(payload.message) > MAX_CHARS:
         raise HTTPException(
             status_code=400,
             detail=f"Message too long! Max {MAX_CHARS} characters allowed."
@@ -256,7 +256,7 @@ async def chat_image(
         message = message if message is not None else req.query_params.get("message")
         language = req.query_params.get("language", language)
     user_text = message.strip() if message and message.strip() else "Describe this image."
-    if len(user_text) > MAX_CHARS:
+    if get_active_local_llm() is None and len(user_text) > MAX_CHARS:
         raise HTTPException(status_code=400, detail=f"Message too long! Max {MAX_CHARS} characters allowed.")
     mode = characters.resolve(mode)
     content = await file.read(5 * 1024 * 1024 + 1)
@@ -322,7 +322,7 @@ def chat_stream(payload: ChatRequest, mode: str = "default", reset: bool = False
     mode = characters.resolve(mode)
     if not payload.message.strip():
         raise HTTPException(status_code=400, detail="Empty message!")
-    if len(payload.message) > MAX_CHARS:
+    if get_active_local_llm() is None and len(payload.message) > MAX_CHARS:
         raise HTTPException(
             status_code=400,
             detail=f"Message too long! Max {MAX_CHARS} characters allowed.",
@@ -380,7 +380,7 @@ async def chat_image_stream(
         message = message if message is not None else req.query_params.get("message")
         language = req.query_params.get("language", language)
     user_text = message.strip() if message and message.strip() else "Describe this image."
-    if len(user_text) > MAX_CHARS:
+    if get_active_local_llm() is None and len(user_text) > MAX_CHARS:
         raise HTTPException(status_code=400, detail=f"Message too long! Max {MAX_CHARS} characters allowed.")
     mode = characters.resolve(mode)
     content = await file.read(5 * 1024 * 1024 + 1)
