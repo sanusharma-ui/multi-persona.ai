@@ -12,6 +12,7 @@ import SwitchConfirmation from "./components/chat/SwitchConfirmation";
 import LocalLlmSettingsModal from "./components/chat/LocalLlmSettingsModal";
 import MayaWellnessDrawer from "./components/maya/MayaWellnessDrawer";
 import AriaCoachDrawer from "./components/aria/AriaCoachDrawer";
+import PersonaSwitchFlash from "./components/chat/PersonaSwitchFlash";
 import FeedbackLink from "./components/layout/FeedbackLink";
 import InstallPrompt from "./components/layout/InstallPrompt";
 import useAuth from "./hooks/useAuth";
@@ -75,6 +76,7 @@ function ChatApp({ user, onExitAnonymous }) {
         clearChat={chat.clearChat} isDarkMode={chat.isDarkMode} setIsDarkMode={chat.setIsDarkMode}
         setIsSettingsOpen={chat.setIsSettingsOpen}
         localLlmEnabled={Boolean(chat.localLlmConfig?.enabled && chat.localLlmConfig?.baseUrl)} />
+      <PersonaSwitchFlash flash={chat.switchFlash} personaList={chat.personaList} />
       {!isAnonymousMaya && chat.historyOpen && <ConversationHistory history={chat.history} onSelect={chat.selectConversation} onClose={chat.closeHistory} onAction={chat.changeConversation} />}
       {!isAnonymousMaya && chat.isGalleryOpen && <ShiftGallery shifts={chat.PERSONAS} selectedShift={chat.selectedPersona}
         avatars={personaAvatars} onSelect={chat.chooseShift} onClose={() => chat.setIsGalleryOpen(false)} />}

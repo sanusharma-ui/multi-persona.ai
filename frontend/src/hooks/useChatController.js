@@ -31,6 +31,8 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
 
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState(null);
+  const [switchFlash, setSwitchFlash] = useState(null);
+  const flashTimerRef = useRef(null);
   const [councilEnabled, setIsCouncilMode] = useState(false);
   const isCouncilMode = !isAssistant && !isAnonymousMaya && selectedPersona !== "maya" && councilEnabled;
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(
@@ -158,10 +160,23 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     }
   };
 
+  const triggerSwitchFlash = useCallback((personaKey) => {
+    if (!personaKey || personaKey === "assistant") return;
+    clearTimeout(flashTimerRef.current);
+    setSwitchFlash({ key: personaKey, id: Date.now() });
+    flashTimerRef.current = setTimeout(() => {
+      setSwitchFlash(null);
+    }, 1650);
+  }, []);
+
+  useEffect(() => () => clearTimeout(flashTimerRef.current), []);
+
   const switchMode = () => {
     if (isAnonymousMaya) return;
     if (isAssistant) {
-      changeConversation(() => history.resumeMode("personas", readPreference("selectedPersona") || "default"));
+      const targetPersona = readPreference("selectedPersona") || "default";
+      changeConversation(() => history.resumeMode("personas", targetPersona));
+      triggerSwitchFlash(targetPersona);
       return;
     }
     setPendingSwitch({ mode: "assistant", title: "Switch to Chatbot?" });
@@ -174,6 +189,9 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
       return;
     }
     changeConversation(() => history.select(id));
+    if (target.mode !== "assistant" && target.persona && target.persona !== selectedPersona) {
+      triggerSwitchFlash(target.persona);
+    }
   };
 
   const chooseShift = (key) => {
@@ -187,6 +205,7 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     }
     history.setPersona(key);
     setIsGalleryOpen(false);
+    triggerSwitchFlash(key);
   };
 
   const cancelSwitch = () => setPendingSwitch(null);
@@ -195,12 +214,23 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     changeConversation(() => pendingSwitch.id
       ? history.select(pendingSwitch.id)
       : history.resumeMode(pendingSwitch.mode));
+    const targetChat = pendingSwitch.id
+      ? history.chats.find((c) => c.id === pendingSwitch.id)
+      : null;
+    if (targetChat && targetChat.mode !== "assistant" && targetChat.persona) {
+      triggerSwitchFlash(targetChat.persona);
+    } else if (pendingSwitch.mode === "personas") {
+      triggerSwitchFlash(readPreference("selectedPersona") || "default");
+    }
     setPendingSwitch(null);
     setIsGalleryOpen(false);
   };
 
   const completeOnboarding = (shiftKey) => {
-    if (shiftKey) setSelectedPersona(shiftKey);
+    if (shiftKey) {
+      setSelectedPersona(shiftKey);
+      triggerSwitchFlash(shiftKey);
+    }
     writePreference("shifts-onboarding-complete", "true");
     setIsOnboardingOpen(false);
   };
@@ -257,7 +287,7 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     loading, isStreaming, coldStart, handleImageUpload, stopResponse,
     changeConversation, clearChat, chooseShift, sendMessage, regenerateLast,
     isAssistant, switchMode, selectConversation,
-    pendingSwitch, cancelSwitch, confirmSwitch,
+    pendingSwitch, cancelSwitch, confirmSwitch, switchFlash,
     localLlmConfig, saveLocalLlmConfig, ariaState, updateAriaState, isSettingsOpen, setIsSettingsOpen, backendUrl,
     voiceMode, setVoiceMode,
     retryMessage,
