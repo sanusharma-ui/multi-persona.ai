@@ -220,13 +220,13 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
       <div className="auth-vignette-overlay" aria-hidden="true" />
       <div className="auth-shell">
         <section className="auth-entry" aria-labelledby="auth-entry-title" aria-hidden={portalOpen} inert={portalOpen}>
-          <p className="auth-entry-eyebrow">WELCOME TO THE OTHER SIDE</p>
+          <p className="auth-entry-eyebrow">WELCOME TO SHIFTS</p>
           <h1 id="auth-entry-title" className="auth-entry-title">
-            <span>Some conversations</span>{" "}
-            <span>end. These ones</span>{" "}
-            <em>become stories.</em>
+            <span>Every moment</span>{" "}
+            <span>deserves the right</span>{" "}
+            <em>way to think.</em>
           </h1>
-          <p className="auth-entry-copy">Different minds. Different memories. Different worlds waiting on the other side.</p>
+          <p className="auth-entry-copy">Calm reflection, sharp code, focused study, and everyday clarity — switch to the companion you need.</p>
           <button className="auth-enter-button" type="button" ref={enterRef} onClick={() => setEntered(true)}>
             Entre Shift
           </button>
