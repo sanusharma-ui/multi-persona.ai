@@ -36,7 +36,7 @@
 .auth-bg-layer {
   position: fixed;
   inset: -40px;
-  background-image: url('/shift_final_image.png');
+  background-image: url('/shiftMainImage.png');
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -921,7 +921,7 @@
     min-height: 0;
     height: clamp(150px, 32vw, 235px);
     margin: 12px -24px -10px;
-    background: url('/shift_final_image.png') 45% 42% / cover no-repeat;
+    background: url('/shiftMainImage.png') center center / cover no-repeat;
     -webkit-mask-image: linear-gradient(180deg, transparent, #000 15%, #000 70%, transparent);
     mask-image: linear-gradient(180deg, transparent, #000 15%, #000 70%, transparent);
   }
@@ -1077,7 +1077,7 @@
 }
 .auth-page[data-stage] .auth-bg-layer {
   inset: 0;
-  background-position: left center;
+  background-position: center center;
   filter: blur(0px);
   transform: none !important;
   will-change: auto;
@@ -1118,7 +1118,7 @@
 /* Center the opening typography while keeping the action at the lower edge. */
 .auth-page[data-stage="landing"] .auth-bg-layer {
   inset: 0;
-  background-position: left center;
+  background-position: center center;
 }
 .auth-page[data-stage="landing"] .auth-vignette-overlay {
   background: radial-gradient(ellipse 58% 46% at 50% 12%, #100a1dcc, #100a1d70 55%, transparent);
@@ -1313,7 +1313,7 @@
     position: fixed;
     inset: 0;
     height: max(640px, 100svh);
-    background: url('/shift_mobile_view.png') center top / cover no-repeat;
+    background: url('/shiftMainMobileImage.png') center top / cover no-repeat;
   }
   .auth-page[data-stage="landing"] .auth-vignette-overlay {
     height: max(640px, 100svh);
