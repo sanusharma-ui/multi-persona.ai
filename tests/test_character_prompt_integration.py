@@ -61,6 +61,16 @@ def test_prompt_keeps_identity_and_only_requested_lore(handler, comic_cast):
     assert '"section": "story_arc"' not in system
 
 
+def test_aisha_prompt_requires_structured_markdown_for_options_and_code(handler):
+    messages, _ = handler.build_messages("List the Shifts and show a code example.", "default")
+    system = messages[0]["content"]
+
+    assert "use a Markdown table with one item per row" in system
+    assert "Never compress multiple options into one paragraph" in system
+    assert "fenced block with the correct language" in system
+    assert "label the fence with its filename" in system
+
+
 def test_alias_uses_canonical_memory_and_lore(handler, comic_cast):
     messages, _ = handler.build_messages("Where do you live?", "mira", user_id="reader")
     handler.load_persona_memory.assert_called_once_with("mira_time", user_id="reader")
