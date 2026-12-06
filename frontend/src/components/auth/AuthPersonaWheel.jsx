@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   PERSONA_BLURBS,
   SHIFT_DETAILS,
@@ -7,21 +7,24 @@ import {
   welcomeMessages,
 } from "../../data/shifts";
 
-const WHEEL_PERSONAS = [
-  { key: "default", icon: "sparkles" },
-  { key: "maya", icon: "heart", noLogin: true },
-  { key: "zenith", icon: "book-open" },
-  { key: "aria", icon: "mic" },
-  { key: "vikram", icon: "briefcase" },
-  { key: "neo", icon: "laptop" },
-  { key: "pulse", icon: "zap" },
-  { key: "nyra", icon: "wand" },
-  { key: "kaya", icon: "dumbbell" },
-  { key: "artha", icon: "wallet" },
-  { key: "diya", icon: "coffee" },
+const CHART_PERSONAS = [
+  { key: "default", icon: "sparkles", role: "App Guide", area: "root" },
+  { key: "maya", icon: "heart", role: "Therapist", area: "row1", desktopCol: 1, desktopRow: 1, noLogin: true },
+  { key: "zenith", icon: "book-open", role: "Study Tutor", area: "row1", desktopCol: 2, desktopRow: 1 },
+  { key: "aria", icon: "mic", role: "English Coach", area: "row1", desktopCol: 3, desktopRow: 1 },
+  { key: "vikram", icon: "briefcase", role: "Career Coach", area: "row1", desktopCol: 5, desktopRow: 1 },
+  { key: "neo", icon: "laptop", role: "Coding Buddy", area: "row1", desktopCol: 6, desktopRow: 1 },
+  { key: "pulse", icon: "zap", role: "Reality Check", area: "row1", desktopCol: 7, desktopRow: 1 },
+  { key: "nyra", icon: "wand", role: "Creative Writer", area: "row2", desktopCol: 2, desktopRow: 2 },
+  { key: "kaya", icon: "dumbbell", role: "Fitness & Diet", area: "row2", desktopCol: 3, desktopRow: 2 },
+  { key: "artha", icon: "wallet", role: "FinBuddy", area: "row2", desktopCol: 5, desktopRow: 2 },
+  { key: "diya", icon: "coffee", role: "Hinglish Bestie", area: "row2", desktopCol: 6, desktopRow: 2 },
 ];
 
-function ShiftIcon({ name, size = 18 }) {
+const ROOT_PERSONA = CHART_PERSONAS[0];
+const BRANCH_PERSONAS = CHART_PERSONAS.slice(1);
+
+function ShiftIcon({ name, size = 16 }) {
   const props = {
     width: size,
     height: size,
@@ -122,22 +125,47 @@ function ShiftIcon({ name, size = 18 }) {
           <path d="M11 3H9" />
         </svg>
       );
-    case "pause":
-      return (
-        <svg {...props}>
-          <rect x="14" y="4" width="4" height="16" rx="1" />
-          <rect x="6" y="4" width="4" height="16" rx="1" />
-        </svg>
-      );
-    case "play":
-      return (
-        <svg {...props}>
-          <polygon points="6 3 20 12 6 21 6 3" />
-        </svg>
-      );
     default:
       return null;
   }
+}
+
+function buildOrthogonalPath(x1, y1, busY, hubX, hubY) {
+  const r = 8;
+  const dx = hubX - x1;
+
+  if (Math.abs(dx) < 2) {
+    return `M ${x1} ${y1} L ${hubX} ${hubY}`;
+  }
+
+  const sign = dx > 0 ? 1 : -1;
+  const turnR = Math.min(r, Math.abs(dx) / 2, Math.max(2, (busY - y1) / 2));
+  const downSpan = Math.max(0, hubY - busY);
+  const secondR = Math.min(turnR, downSpan / 2);
+
+  return [
+    `M ${x1} ${y1}`,
+    `L ${x1} ${busY - turnR}`,
+    `Q ${x1} ${busY} ${x1 + sign * turnR} ${busY}`,
+    `L ${hubX - sign * secondR} ${busY}`,
+    `Q ${hubX} ${busY} ${hubX} ${busY + secondR}`,
+    `L ${hubX} ${hubY}`,
+  ].join(" ");
+}
+
+function buildSpineBranchPath(edgeX, y, hubX, hubY) {
+  const dx = hubX - edgeX;
+  if (Math.abs(dx) < 2) {
+    return `M ${edgeX} ${y} L ${hubX} ${hubY}`;
+  }
+  const sign = dx > 0 ? 1 : -1;
+  const r = Math.min(7, Math.abs(dx) / 2, Math.max(2, (hubY - y) / 2));
+  return [
+    `M ${edgeX} ${y}`,
+    `L ${hubX - sign * r} ${y}`,
+    `Q ${hubX} ${y} ${hubX} ${y + r}`,
+    `L ${hubX} ${hubY}`,
+  ].join(" ");
 }
 
 export default function AuthPersonaWheel({
@@ -145,17 +173,111 @@ export default function AuthPersonaWheel({
   onEnterPortal,
   onEnterAnonymousMaya,
 }) {
-  const [orbitPaused, setOrbitPaused] = useState(false);
+  const [hoveredKey, setHoveredKey] = useState(null);
   const [activeKey, setActiveKey] = useState(null);
+  const [wires, setWires] = useState({ width: 0, height: 0, paths: [] });
+
+  const canvasRef = useRef(null);
+  const hubRef = useRef(null);
+  const nodeRefs = useRef({});
   const dialogRef = useRef(null);
 
-  const activeConfig = WHEEL_PERSONAS.find((item) => item.key === activeKey) || null;
+  const activeConfig = CHART_PERSONAS.find((item) => item.key === activeKey) || null;
   const activeDetails = activeKey ? SHIFT_DETAILS[activeKey] : null;
   const activeFullLabel = activeKey ? fallbackPersonaList[activeKey] : "";
   const activeName = activeFullLabel ? activeFullLabel.split(" (")[0] : "";
   const activeBlurb = activeKey ? PERSONA_BLURBS[activeKey] : "";
   const activeGreeting = activeKey ? welcomeMessages[activeKey]?.en : "";
   const activePrompts = activeKey ? SUGGESTION_CHIPS[activeKey] || [] : [];
+
+  // Compute pixel-exact orthogonal chart wires whenever the layout resizes.
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+
+    const computeWires = () => {
+      const hub = hubRef.current;
+      if (!hub) return;
+
+      const cRect = canvas.getBoundingClientRect();
+      const hRect = hub.getBoundingClientRect();
+      if (!cRect.width || !cRect.height) return;
+
+      const hubX = hRect.left - cRect.left + hRect.width / 2;
+      const hubTop = hRect.top - cRect.top - 5;
+      const isCompact = window.innerWidth <= 979;
+
+      const row1Rects = CHART_PERSONAS.filter((p) => p.area === "row1")
+        .map((p) => nodeRefs.current[p.key]?.getBoundingClientRect())
+        .filter(Boolean);
+      const row2Rects = CHART_PERSONAS.filter((p) => p.area === "row2")
+        .map((p) => nodeRefs.current[p.key]?.getBoundingClientRect())
+        .filter(Boolean);
+
+      const row1Bottom = row1Rects.length
+        ? Math.max(...row1Rects.map((r) => r.bottom - cRect.top))
+        : 0;
+      const row2Top = row2Rects.length
+        ? Math.min(...row2Rects.map((r) => r.top - cRect.top))
+        : hubTop;
+      const row2Bottom = row2Rects.length
+        ? Math.max(...row2Rects.map((r) => r.bottom - cRect.top))
+        : 0;
+
+      const busY1 = row1Bottom + Math.max(12, (row2Top - row1Bottom) * 0.5);
+      const busY2 = row2Bottom + Math.max(14, (hubTop - row2Bottom) * 0.5);
+
+      const paths = [];
+      for (const item of CHART_PERSONAS) {
+        const el = nodeRefs.current[item.key];
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+
+        const cx = r.left - cRect.left + r.width / 2;
+        const cy = r.top - cRect.top + r.height / 2;
+        const bottom = r.bottom - cRect.top;
+
+        let d = "";
+        if (item.area === "root") {
+          d = `M ${cx} ${bottom} L ${hubX} ${hubTop}`;
+        } else if (isCompact) {
+          const isLeft = cx < hubX;
+          const edgeX = isLeft ? r.right - cRect.left : r.left - cRect.left;
+          d = buildSpineBranchPath(edgeX, cy, hubX, hubTop);
+        } else if (item.area === "row1") {
+          d = buildOrthogonalPath(cx, bottom, busY1, hubX, hubTop);
+        } else {
+          d = buildOrthogonalPath(cx, bottom, busY2, hubX, hubTop);
+        }
+
+        paths.push({ key: item.key, d });
+      }
+
+      const w = Math.round(cRect.width);
+      const h = Math.round(cRect.height);
+      setWires((prev) => {
+        if (
+          prev.width === w &&
+          prev.height === h &&
+          prev.paths.length === paths.length &&
+          prev.paths.every((p, idx) => p.key === paths[idx].key && p.d === paths[idx].d)
+        ) {
+          return prev;
+        }
+        return { width: w, height: h, paths };
+      });
+    };
+
+    computeWires();
+    const observer = new ResizeObserver(computeWires);
+    observer.observe(canvas);
+    window.addEventListener("resize", computeWires);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", computeWires);
+    };
+  }, []);
 
   // Light-dismiss fallback for browsers lacking <dialog closedby="any">.
   useEffect(() => {
@@ -223,76 +345,144 @@ export default function AuthPersonaWheel({
     onEnterAnonymousMaya?.();
   }
 
-  const isOrbitFrozen = orbitPaused || Boolean(activeKey);
+  const highlightedKey = activeKey || hoveredKey;
+
+  const renderNodeCard = (item, index = 0) => {
+    const shortName = (fallbackPersonaList[item.key] || item.key).split(" (")[0];
+    const roleTitle = SHIFT_DETAILS[item.key]?.vibe || item.role;
+    const isHighlighted = highlightedKey === item.key;
+    const isRoot = item.area === "root";
+    const mobileColClass = isRoot
+      ? "chart-node-root"
+      : index % 2 === 0
+        ? "chart-node-left"
+        : "chart-node-right";
+
+    return (
+      <button
+        key={item.key}
+        ref={(node) => { nodeRefs.current[item.key] = node; }}
+        type="button"
+        className={`chart-node ${mobileColClass} ${isHighlighted ? "is-selected" : ""}`}
+        style={
+          isRoot
+            ? undefined
+            : {
+                "--d-col": item.desktopCol,
+                "--d-row": item.desktopRow,
+              }
+        }
+        onClick={() => openPersonaIntro(item.key)}
+        onMouseEnter={() => setHoveredKey(item.key)}
+        onMouseLeave={() => setHoveredKey((prev) => (prev === item.key ? null : prev))}
+        onFocus={() => setHoveredKey(item.key)}
+        onBlur={() => setHoveredKey((prev) => (prev === item.key ? null : prev))}
+        aria-label={`Preview ${shortName}: ${roleTitle}`}
+        title={`${shortName} — ${item.role}`}
+      >
+        <span className="chart-node-icon" aria-hidden="true">
+          <ShiftIcon name={item.icon} size={16} />
+        </span>
+        <span className="chart-node-text">
+          <span className="chart-node-name">{shortName}</span>
+          <span className="chart-node-role">{item.role}</span>
+        </span>
+      </button>
+    );
+  };
+
+  const orderedWires = [...wires.paths].sort((a, b) => {
+    if (a.key === highlightedKey) return 1;
+    if (b.key === highlightedKey) return -1;
+    return 0;
+  });
 
   return (
-    <div className="auth-wheel-stage">
+    <div className="auth-chart-stage">
       <div
-        className={`auth-wheel ${isOrbitFrozen ? "is-paused" : ""}`}
+        ref={canvasRef}
+        className="auth-chart-canvas"
         role="region"
-        aria-label="Shifts persona wheel"
+        aria-label="Shifts architecture chart"
       >
-        <div className="wheel-orbit-ring" aria-hidden="true" />
-
-        <div className="wheel-orbit-track">
-          {WHEEL_PERSONAS.map((item, index) => {
-            const angle = (360 / WHEEL_PERSONAS.length) * index;
-            const shortName = (fallbackPersonaList[item.key] || item.key).split(" (")[0];
-            const roleTitle = SHIFT_DETAILS[item.key]?.vibe || "";
-
-            return (
-              <div
-                key={item.key}
-                className="wheel-node-slot"
-                style={{ "--node-angle": `${angle}deg` }}
+        {wires.width > 0 && wires.height > 0 && (
+          <svg
+            className="chart-wires"
+            viewBox={`0 0 ${wires.width} ${wires.height}`}
+            aria-hidden="true"
+          >
+            <defs>
+              <marker
+                id="chart-arrow-idle"
+                viewBox="0 0 10 10"
+                refX="7"
+                refY="5"
+                markerWidth="5"
+                markerHeight="5"
+                orient="auto-start-reverse"
               >
-                <button
-                  type="button"
-                  className={`wheel-node-btn ${activeKey === item.key ? "is-selected" : ""}`}
-                  onClick={() => openPersonaIntro(item.key)}
-                  aria-label={`Preview ${shortName}: ${roleTitle}`}
-                  title={shortName}
-                >
-                  <span className="wheel-node-orb" aria-hidden="true">
-                    <ShiftIcon name={item.icon} size={18} />
-                  </span>
-                  <span className="wheel-node-label">{shortName}</span>
-                </button>
-              </div>
-            );
-          })}
+                <path d="M 1 2 L 8 5 L 1 8 z" fill="rgba(255, 255, 255, 0.28)" />
+              </marker>
+              <marker
+                id="chart-arrow-active"
+                viewBox="0 0 10 10"
+                refX="7"
+                refY="5"
+                markerWidth="5.5"
+                markerHeight="5.5"
+                orient="auto-start-reverse"
+              >
+                <path d="M 1 2 L 8 5 L 1 8 z" fill="#818cf8" />
+              </marker>
+            </defs>
+            {orderedWires.map((wire) => {
+              const isActive = wire.key === highlightedKey;
+              return (
+                <path
+                  key={wire.key}
+                  d={wire.d}
+                  className={`chart-wire-path ${isActive ? "is-active" : ""}`}
+                  markerEnd={isActive ? "url(#chart-arrow-active)" : "url(#chart-arrow-idle)"}
+                />
+              );
+            })}
+          </svg>
+        )}
+
+        <div className="chart-root-row">
+          {renderNodeCard(ROOT_PERSONA)}
         </div>
 
-        <button
-          className="auth-enter-button wheel-center-core"
-          type="button"
-          ref={enterRef}
-          onClick={() => onEnterPortal(null)}
-        >
-          <span className="wheel-core-title">Enter Shift</span>
-          <span className="wheel-core-sub" aria-hidden="true">Sign in →</span>
-        </button>
-      </div>
+        <div className="chart-nodes-grid">
+          {BRANCH_PERSONAS.map((item, idx) => renderNodeCard(item, idx))}
+        </div>
 
-      <div className="auth-wheel-actions">
-        <button
-          type="button"
-          className="wheel-motion-toggle"
-          onClick={() => setOrbitPaused((prev) => !prev)}
-        >
-          <ShiftIcon name={orbitPaused ? "play" : "pause"} size={14} />
-          <span>{orbitPaused ? "Resume orbit" : "Pause orbit"}</span>
-        </button>
-        {onEnterAnonymousMaya && (
-          <button
-            type="button"
-            className="auth-anonymous-pill"
-            onClick={onEnterAnonymousMaya}
-          >
-            <ShiftIcon name="heart" size={15} />
-            <span>Talk to Maya privately (No login)</span>
-          </button>
-        )}
+        <div className="chart-hub-wrap">
+          <div className="chart-hub-actions">
+            <div className="chart-hub-target" ref={hubRef}>
+              <button
+                ref={enterRef}
+                className="auth-enter-button chart-hub-primary"
+                type="button"
+                onClick={() => onEnterPortal(null)}
+              >
+                <span className="chart-hub-title">Enter Shift</span>
+                <span className="chart-hub-sub" aria-hidden="true">Sign in →</span>
+              </button>
+            </div>
+
+            {onEnterAnonymousMaya && (
+              <button
+                type="button"
+                className="auth-anonymous-pill"
+                onClick={onEnterAnonymousMaya}
+              >
+                <ShiftIcon name="heart" size={15} />
+                <span>Talk to Maya privately (No login)</span>
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       <dialog

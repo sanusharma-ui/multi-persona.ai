@@ -239,7 +239,7 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
               <span>Every moment deserves the right</span>{" "}
               <em>way to think.</em>
             </h1>
-            <p className="auth-entry-copy">One chat. Eleven specialized minds. Tap any orbiting Shift to preview, or enter straight in.</p>
+            <p className="auth-entry-copy">One chat. Eleven specialized minds. Click any Shift to preview, or enter straight in.</p>
           </header>
 
           <AuthPersonaWheel
