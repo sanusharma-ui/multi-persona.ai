@@ -1,295 +1,193 @@
 # Shifts
 
-Shifts is a multi-persona AI chat application built with React, FastAPI, and Groq. Each persona has a distinct voice, behavior, and purpose, so the same conversation can feel practical, creative, technical, calm, or completely fictional.
+### One chat. Eleven different ways to think.
 
-The project is designed as both a usable chat experience and a developer-friendly foundation for experimenting with persona systems, memory, safety controls, image input, and emotion-aware responses.
+**Shifts** is a multi-persona AI chat app for learning, creating, building, planning, and talking things through. Switch between focused AI companions, ask the general-purpose Assistant, or bring a local OpenAI-compatible model of your own.
 
-## Demo Video
+**Built with React, FastAPI, Groq, and Supabase.**
 
-https://github.com/user-attachments/assets/d475335c-3f92-4304-b1ae-9a7e27009c6f
+[Authentication setup](docs/AUTH_SETUP.md) · [License](LICENSE)
 
-Explore the Shifts experience in this video walkthrough. If the video does not play in your browser, download the MP4 file to watch it locally.
+---
 
-## What It Includes
+## What you can do
 
-- 17 switchable personas, including a developer buddy, teacher, creative assistant, guide, and fictional characters
-- Groq-powered text generation
-- Optional image chat through the vision-capable model configured in the backend
-- Per-user, per-persona conversation memory
-- Optional Redis-backed memory support
-- Safety checks for harmful, abusive, exploitative, and dependency-related requests
-- Emotion-aware state for selected personas
-- Optional knowledge retrieval for the Aisha persona
-- Markdown rendering, syntax highlighting, copy actions, typing simulation, and message regeneration
-- Light and dark frontend modes with browser persistence
-- Supabase email/password and Google sign-in, email confirmation, password recovery, and account-scoped browser history
+- **Pick a Shift for the moment.** Each persona has its own role, tone, and boundaries.
+- **Switch to Assistant mode** for general-purpose help, conversation context, and built-in tools for web search, webpage reading, calculations, and date/time.
+- **Get a second perspective.** Council mode asks Neo, Pulse, and Nyra to respond to the same prompt.
+- **Chat with images** or use voice input. Voice mode can also read responses aloud.
+- **Use Maya without signing in** for an anonymous, supportive conversation.
+- **Connect a local model** through an OpenAI-compatible endpoint, including a local or tunneled server.
+- **Keep your chats on your device.** Conversation history is stored in the browser and separated by account.
+- **Use a responsive interface** with light/dark themes, onboarding, persona browsing, and conversation history.
 
-Authentication must be configured before using chat. Follow [the Supabase setup guide](docs/AUTH_SETUP.md) for the frontend/backend environment values, Google provider, redirects, and email delivery.
+## Meet the Shifts
 
-## Personas
+| Shift | Best for |
+| --- | --- |
+| **Aisha** | Finding the right Shift and getting everyday help |
+| **Maya** | Calm reflection, emotional clarity, and venting |
+| **Zenith** | Step-by-step learning, revision, and quizzes |
+| **Aria** | English fluency, grammar, and communication |
+| **Vikram** | Career planning, resumes, and mock interviews |
+| **Neo** | Coding, debugging, and software design |
+| **Pulse** | Focus, priorities, and honest reality checks |
+| **Nyra** | Writing, content, hooks, and ideas |
+| **Kaya** | Sustainable fitness and everyday meal planning |
+| **Artha** | Budgeting and personal-finance clarity |
+| **Diya** | Casual Hinglish conversation and everyday advice |
 
-Personas are defined in `backend/personas.py`. The frontend displays the names returned by `GET /modes/list` and has a local fallback list for startup or backend outages.
-
-| Key | Persona | Focus |
-| --- | --- | --- |
-| `default` | Aisha | Platform guide and admin assistant |
-| `seven` | Seven | Cosmic, emotional storytelling |
-| `virex` | Virex | Direct, analytical advice |
-| `noctra` | Noctra | Dreamy creative support |
-| `kael` | Kael | Calm strength and perspective |
-| `mira_time` | Mira | Choices, timelines, and reflection |
-| `zenith` | Zenith | Step-by-step learning |
-| `neo` | Neo | Friendly development help |
-| `cipher` | Cipher | Ethical cybersecurity conversations |
-| `nyra` | Nyra | Ideas, naming, and creative work |
-| `rishi` | Rishi | Modern Vedantic guidance |
-| `pulse` | Pulse | Clear and direct reality checks |
-| `diya` | Diya | Casual Gen Z and Hinglish conversation |
-| `arjun` | Arjun | Calm, aesthetic conversation |
-| `raven` | Raven | Bold confidence and attitude |
-| `Creator_mode` | Creator Mode | Project and creator-focused questions |
-| `Sales_Bot_Mode` | Nexus | Product and sales conversations |
-
-To add or change a persona, update `PERSONAS` in `backend/personas.py`. If the persona should use the emotion engine, also add its key to `EMOTION_AWARE_PERSONAS`.
-
-## Architecture
+## How it fits together
 
 ```text
-React + Vite frontend
-        |
-        | HTTP / multipart requests
-        v
-FastAPI backend
-  |-- persona prompts and routing
-  |-- safety engine
-  |-- memory and emotion state
-  |-- optional knowledge retrieval
-  '-- Groq model requests
+React + Vite
+  ├─ Supabase sign-in and account-scoped browser history
+  ├─ Persona chat, Assistant mode, streaming, images, and voice
+  └─ Local-model settings
+          │ HTTP / Server-Sent Events
+          ▼
+FastAPI
+  ├─ Authentication and persona/API routes
+  ├─ Safety, persona memory, and optional Redis
+  ├─ Groq, optional Gemini, or configured local LLM
+  └─ Assistant tools and audio transcription
 ```
 
-The main request path is:
+Persona conversations and Assistant conversations use separate backend routes. A Supabase access token protects account routes; the API verifies it with Supabase rather than trusting a user ID supplied by the browser. The browser's conversation transcript stays in local storage; it is not synchronized to a cloud conversation database.
 
-1. The frontend sends a message with a persona key and a Supabase bearer access token.
-2. FastAPI verifies the token with Supabase, derives the account ID from the verified user, and validates the persona and message length. Client-supplied `x-user-id` values are ignored.
-3. The safety engine checks the request before generation.
-4. The backend loads the relevant persona memory and builds the prompt.
-5. Groq generates the response.
-6. The response and updated state are returned to the frontend.
+## Run locally
 
-## Backend API
+### Prerequisites
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `GET` | `/` | Readiness response and available persona keys |
-| `GET` | `/health` | Basic health check |
-| `GET` | `/modes/list` | Persona keys and display names |
-| `POST` | `/chat?mode=<key>&reset=<bool>` | Send a text message |
-| `POST` | `/chat/image?mode=<key>` | Send an image with optional text |
-| `GET` | `/memory` | Read default-persona memory for the current user |
-| `POST` | `/memory/update` | Update default-persona user metadata |
+- Python 3.10+
+- Node.js 22.12+ and npm
+- A [Groq API key](https://console.groq.com/keys)
+- A Supabase project for sign-in and account features
 
-### Text chat example
+> **Note:** `GROQ_API_KEY` is required to start the backend, including when you plan to use a local model. Gemini is an optional additional provider. Anonymous Maya chat does not require signing in, but still uses the configured backend.
 
-```bash
-curl -X POST "http://localhost:8000/chat?mode=neo" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_SUPABASE_ACCESS_TOKEN" \
-  -d '{"message":"Help me debug this Python function.","language":"en"}'
-```
+### 1. Configure and start the backend
 
-### Image chat example
-
-```bash
-curl -X POST "http://localhost:8000/chat/image?mode=default" \
-  -H "Authorization: Bearer YOUR_SUPABASE_ACCESS_TOKEN" \
-  -F "file=@./example.png" \
-  -F "message=What do you see in this image?" \
-  -F "language=en"
-```
-
-Important request limits:
-
-- Text and image-chat messages are limited to 2,000 characters.
-- Uploaded images must be JPEG, PNG, GIF, or WebP.
-- Uploaded images are limited to 5 MB and are removed after processing.
-- Unknown persona keys fall back to `default` for text chat.
-
-## Local Setup
-
-### Requirements
-
-- Python 3.10 or newer
-- Node.js 22.12 or newer and npm
-- A Groq API key
-- A Supabase project with email and Google authentication configured
-- Redis only if you want Redis-backed memory
-
-### 1. Configure the backend
-
-From the repository root:
-
-```bash
-python -m venv .venv
-```
-
-Activate the environment on Windows PowerShell:
+From the repository root, create and activate a virtual environment:
 
 ```powershell
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-On macOS or Linux:
+Install dependencies and create your local environment file:
 
-```bash
-source .venv/bin/activate
+```powershell
+pip install -r backend\requirements.txt
+Copy-Item .env.example .env
 ```
 
-Install backend dependencies:
+Edit `.env` and set your Groq key. For account sign-in, also set the Supabase project URL and public publishable key:
 
-```bash
-pip install -r backend/requirements.txt
-```
-
-Create `.env` in the repository root (see `.env.example`):
-
-```env
+```dotenv
 GROQ_API_KEY=your_groq_api_key
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 ```
 
-### 2. Start the API
+Then start the API from the repository root:
 
-Run this command from the repository root so the `backend` package imports resolve correctly:
-
-```bash
+```powershell
 uvicorn backend.main:app --reload --port 8000
 ```
 
-The API will be available at `http://localhost:8000`. Interactive API documentation is available at `http://localhost:8000/docs`.
+The API is at `http://localhost:8000`; interactive docs are at `http://localhost:8000/docs`.
 
-### 3. Start the frontend
+### 2. Configure and start the frontend
 
-Copy `frontend/.env.example` to `frontend/.env.local` and fill in the same Supabase project URL and publishable key. In a second terminal:
+In a second terminal:
 
-```bash
-cd frontend
-npm install
+```powershell
+Copy-Item frontend\.env.example frontend\.env.local
+Set-Location frontend
+npm ci
 npm run dev
 ```
 
-Open the local Vite URL shown in the terminal, normally `http://localhost:5173`.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `frontend/.env.local` to the same Supabase project used by the backend. `VITE_API_URL` defaults to `http://localhost:8000` on localhost. Open the Vite URL printed in the terminal, usually `http://localhost:5173`.
 
-Set `VITE_API_URL` to your deployed API URL. Without this override, `frontend/src/lib/config.js` selects the local API on localhost and the existing Render API on other hosts. Restart Vite after changing frontend environment variables; production deployments require a rebuild.
+For signup, email confirmation, Google sign-in, and password recovery, complete the provider and redirect configuration in the [Supabase authentication guide](docs/AUTH_SETUP.md). Never put a Supabase secret or `service_role` key in a `VITE_*` variable.
 
-## Environment Variables
+### Optional configuration
 
-### Required
-
-| Variable | Description |
+| Variable | Purpose |
 | --- | --- |
-| `GROQ_API_KEY` | API key used for Groq model requests |
+| `GEMINI_API_KEY` | Enables the optional Gemini provider |
+| `REDIS_URL` | Enables Redis-backed memory; file storage is used when Redis is unavailable |
+| `FRONTEND_ORIGINS` | Comma-separated additional frontend origins allowed by backend CORS |
+| `VITE_API_URL` | Frontend API base URL; set this for a non-local backend |
 
-### Optional
+Other provider, knowledge-retrieval, and model settings are read in the backend; see `backend/groq_handler.py` and `backend/knowledge_fetcher.py`.
 
-| Variable | Description |
-| --- | --- |
-| `REDIS_URL` | Redis connection URL for Redis-backed memory |
-| `KNOWLEDGE_API_URL` | Structured knowledge endpoint used by Aisha |
-| `KNOWLEDGE_SCRAPE_URL_TEMPLATE` | Fallback URL template for knowledge retrieval |
-| `KNOWLEDGE_TIMEOUT_SECONDS` | Knowledge request timeout; defaults to `8` |
-| `KNOWLEDGE_MAX_FETCH_BYTES` | Maximum fetched response size |
-| `KNOWLEDGE_RESULT_LIMIT` | Maximum number of knowledge results |
-| `KNOWLEDGE_MIN_CONTEXT_CHARS` | Minimum context size accepted by the fetcher |
-| `MAX_KNOWLEDGE_CHARS` | Maximum knowledge context in a prompt; defaults to `2600` |
+## API at a glance
 
-Keep `.env` files and API keys out of source control. The backend loads environment variables through `python-dotenv`.
+Private routes require `Authorization: Bearer <supabase-access-token>`, except anonymous Maya routes.
 
-## Frontend
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Health check |
+| `GET` | `/modes/list` | List available persona keys and names |
+| `POST` | `/chat` · `/chat/stream` | Persona text chat |
+| `POST` | `/chat/image` · `/chat/image/stream` | Persona image chat |
+| `POST` | `/assistant/chat` · `/assistant/chat/stream` | General Assistant chat |
+| `POST` | `/assistant/image` · `/assistant/image/stream` | Assistant image chat |
+| `POST` | `/maya/anonymous/chat` · `/maya/anonymous/chat/stream` | Anonymous Maya chat |
+| `POST` | `/audio/transcribe` | Transcribe an audio recording |
+| `POST` | `/local-llm/test` | Test a configured local-model endpoint |
+| `GET` / `POST` | `/memory` · `/memory/update` | Read or update default-persona memory |
 
-The frontend is a Vite application with React. It includes:
+Persona image uploads accept JPEG, PNG, GIF, or WebP up to 5 MB. Audio transcription accepts supported audio formats up to 10 MB. Uploaded images are temporary inputs and are not served from a public upload directory.
 
-- Persona selection populated from the backend
-- Local fallback persona data when the API is unavailable
-- Light and dark modes persisted in localStorage
-- Important-notice agreement gate
-- Typing simulation with stop and regenerate controls
-- Image upload preview and multipart submission
-- Markdown and code rendering
+## Development
 
-Primary files are `frontend/src/App.jsx`, `frontend/src/Chat.css`, and `frontend/src/components/MarkdownMessage.jsx`.
+Run backend tests from the repository root:
 
-## Safety Engine
+```powershell
+python -m pytest tests -q -p no:cacheprovider
+```
 
-The safety layer checks categories such as jailbreak attempts, self-harm, violence, sexual exploitation, terrorism, malware requests, abusive language, and unhealthy emotional dependency. It combines fast keyword checks, regular-expression patterns, allowlists, and category-specific responses.
+Run frontend checks from `frontend`:
 
-Safety filtering reduces risk but cannot guarantee perfect results. Shifts is intended for entertainment, education, and experimentation. It is not a replacement for medical, legal, mental-health, or emergency services.
-
-See `backend/safety_engine.py` for the implementation.
-
-## Developer Workflow
-
-Frontend checks:
-
-```bash
-cd frontend
+```powershell
 npm run lint
 npm run build
+npm run test:auth
 ```
 
-Run the emotion smoke test from the repository root after configuring `GROQ_API_KEY`:
-
-```bash
-python test_raven_emotion.py
-```
-
-When changing API behavior, update both the route in `backend/main.py` and its caller in `frontend/src/App.jsx`. When changing persona behavior, keep the persona key stable unless the frontend fallback list and stored user selections are updated too.
-
-## Project Layout
+Useful project locations:
 
 ```text
 backend/
-  main.py                 FastAPI application and HTTP routes
-  groq_handler.py         Model calls, prompt assembly, and memory integration
-  personas.py             Persona definitions and behavior rules
-  safety_engine.py        Request safety checks and responses
-  knowledge_fetcher.py    Optional external knowledge retrieval
-  emotion/                Emotion state, rules, prompts, and persistence
-  requirements.txt        Python dependencies
+  main.py                 FastAPI app and API routes
+  assistant.py            General Assistant routes and context handling
+  groq_handler.py         Provider calls, streaming, and persona generation
+  personas.py             Persona definitions and aliases
+  safety_engine.py        Safety and crisis-response helpers
+  local_llm.py            OpenAI-compatible local-model adapter
+  tools.py                Assistant tools
+  emotion/                Emotion engine and persona state
 
 frontend/
-  src/App.jsx             Main chat UI and API integration
-  src/Chat.css            Chat and persona styling
-  src/components/         Reusable frontend components
-  package.json            npm scripts and dependencies
+  src/App.jsx             App shell and chat experience
+  src/components/         Auth, chat, history, onboarding, and persona UI
+  src/hooks/              Chat, request, conversation, and auth state
+  src/lib/                API, auth, streaming, voice, and preference helpers
 
-test_raven_emotion.py     Local smoke test for Raven emotion state
+tests/                    Backend tests
+docs/AUTH_SETUP.md        Supabase configuration guide
 ```
 
-## Deployment Notes
+## Safety and privacy
 
-The backend can run on any Python host that supports FastAPI and Uvicorn or Gunicorn. Build the frontend as a static Vite application:
+Shifts includes safety checks and persona-specific boundaries, but AI output can still be wrong or incomplete. It is not a substitute for professional medical, mental-health, legal, or financial advice, or emergency services.
 
-```bash
-cd frontend
-npm run build
-```
-
-Before deploying, review the CORS origins in `backend/main.py`, configure `GROQ_API_KEY` in the hosting provider, and update the frontend production backend URL in `frontend/src/App.jsx`.
-
-## Tech Stack
-
-- **Frontend:** React 19, Vite, React Markdown, Remark GFM
-- **Backend:** Python, FastAPI, Uvicorn
-- **LLM provider:** Groq
-- **Memory:** Local file-based storage with optional Redis support
-- **Image handling:** Pillow, python-multipart
+Signed-in routes verify Supabase sessions. Browser chat history is account-scoped local storage, not encrypted cloud storage; anyone with access to that browser profile may be able to access it. Keep API keys in local environment files or hosting-provider secrets, and do not commit them.
 
 ## License
 
-This project is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for the full text.
-
-## Author
-
-**Sanu Sharma**  
-[Website](https://sanusharma.dev) · [LinkedIn](https://linkedin.com/in/sanu-sharma-256818341) · [DEV.to](https://dev.to/sanu_sharma00)
+Shifts is distributed under the [Apache License 2.0](LICENSE).
