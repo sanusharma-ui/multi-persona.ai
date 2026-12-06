@@ -240,7 +240,7 @@ export default function ChatHeader({
 
           {/* Account Menu / Exit Anonymous */}
           {isAnonymousMaya ? (
-            <button type="button" className="top-action" onClick={onExitAnonymous}>
+            <button type="button" className="top-action header-signin-btn" onClick={onExitAnonymous}>
               Sign in
             </button>
           ) : (

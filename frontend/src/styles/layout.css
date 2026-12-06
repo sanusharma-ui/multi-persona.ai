@@ -159,29 +159,56 @@
 .header-tools { display: flex; align-items: center; gap: 6px; }
 .header-icon-btn.header-options-trigger, .header-option-label { display: none; }
 
-.header-mode-btn {
+.header-mode-btn,
+.maya-header-wellness-btn,
+.header-signin-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 75%, transparent);
   color: var(--text-secondary);
+  font-family: inherit;
   font-size: 0.74rem;
   font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   transition: all var(--transition);
 }
 
-.header-mode-btn:hover {
+.header-mode-btn:hover,
+.maya-header-wellness-btn:hover,
+.header-signin-btn:hover {
   border-color: var(--brand);
   background: var(--brand-light);
   color: var(--brand);
   transform: translateY(-1px);
+  box-shadow: 0 3px 10px var(--brand-light);
+}
+
+.header-mode-btn:active,
+.maya-header-wellness-btn:active,
+.header-signin-btn:active {
+  transform: scale(0.96);
+}
+
+.header-signin-btn {
+  border-color: color-mix(in srgb, var(--brand) 38%, var(--line));
+  background: var(--brand-light);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.header-signin-btn:hover {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
 }
 
 .mode-btn-icon {
