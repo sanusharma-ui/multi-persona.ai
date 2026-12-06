@@ -108,28 +108,28 @@ export default function AuthScene3D() {
     // 2. Celestial Orbital Rings (Motif echoing Seven's Halo and Neo's Sphere)
     // ------------------------------------------------------------------------
     const ringGroup = new THREE.Group();
-    // Position slightly offset towards the upper right/center to harmonize with the scene
-    ringGroup.position.set(4, 2.5, -6);
-    ringGroup.rotation.x = Math.PI / 4.2;
-    ringGroup.rotation.y = -Math.PI / 6;
+    // Centered deep cosmic rings behind the UI
+    ringGroup.position.set(0, -1, -11);
+    ringGroup.rotation.x = Math.PI / 3.2;
+    ringGroup.rotation.y = -Math.PI / 9;
 
     // Inner orbital ring
-    const ringGeo1 = new THREE.TorusGeometry(5.2, 0.022, 16, 120);
+    const ringGeo1 = new THREE.TorusGeometry(6.2, 0.018, 16, 120);
     const ringMat1 = new THREE.MeshBasicMaterial({
       color: 0xc4b5fd,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.14,
       blending: THREE.AdditiveBlending,
     });
     const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
     ringGroup.add(ring1);
 
     // Outer orbital ring
-    const ringGeo2 = new THREE.TorusGeometry(7.0, 0.016, 16, 140);
+    const ringGeo2 = new THREE.TorusGeometry(8.6, 0.014, 16, 140);
     const ringMat2 = new THREE.MeshBasicMaterial({
-      color: 0x93c5fd,
+      color: 0x38bdf8,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.1,
       blending: THREE.AdditiveBlending,
     });
     const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
@@ -258,7 +258,6 @@ export default function AuthScene3D() {
         return;
       }
 
-      const delta = Math.min(clock.getDelta(), 0.05);
       const elapsedTime = clock.getElapsedTime();
 
       // Smooth inertia mouse parallax

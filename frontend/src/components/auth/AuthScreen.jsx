@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { authError, authRedirect, supabase } from "../../lib/auth";
+import { fallbackPersonaList } from "../../data/shifts";
+import AuthPersonaWheel from "./AuthPersonaWheel";
 
 function GoogleIcon() {
   return (
@@ -71,6 +73,7 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
   const panelRef = useRef(null);
   const enterRef = useRef(null);
   const [entered, setEntered] = useState(Boolean(auth.recovery || auth.error));
+  const [intentPersona, setIntentPersona] = useState(null);
   const portalOpen = entered || auth.recovery || Boolean(auth.error);
   const [view, setView] = useState(auth.recovery ? "reset" : "login");
   const [email, setEmail] = useState("");
@@ -85,6 +88,10 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
   const [resetDone, setResetDone] = useState(false);
   const screen = auth.recovery && view !== "forgot" ? "reset" : view;
   const [title, description, submitLabel] = copy[screen];
+  const intentName = intentPersona ? (fallbackPersonaList[intentPersona] || "").split(" (")[0] : "";
+  const activeDescription = screen === "login" && intentName
+    ? `Sign in to start chatting with ${intentName}.`
+    : description;
   const newPassword = screen === "signup" || screen === "reset";
   const unavailable = !supabase;
   const invalidReset = screen === "reset" && (!auth.session || Boolean(auth.error));
@@ -106,8 +113,14 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
     if (portalOpen) panelRef.current?.focus({ preventScroll: true });
   }, [portalOpen]);
 
+  function openPortal(personaKey = null) {
+    setIntentPersona(personaKey);
+    setEntered(true);
+  }
+
   function returnToLanding() {
     navigate("login");
+    setIntentPersona(null);
     setEntered(false);
     requestAnimationFrame(() => enterRef.current?.focus({ preventScroll: true }));
   }
@@ -220,26 +233,20 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
       <div className="auth-vignette-overlay" aria-hidden="true" />
       <div className="auth-shell">
         <section className="auth-entry" aria-labelledby="auth-entry-title" aria-hidden={portalOpen} inert={portalOpen}>
-          <p className="auth-entry-eyebrow">WELCOME TO SHIFTS</p>
-          <h1 id="auth-entry-title" className="auth-entry-title">
-            <span>Every moment</span>{" "}
-            <span>deserves the right</span>{" "}
-            <em>way to think.</em>
-          </h1>
-          <p className="auth-entry-copy">Calm reflection, sharp code, focused study, and everyday clarity — switch to the companion you need.</p>
-          <button className="auth-enter-button" type="button" ref={enterRef} onClick={() => setEntered(true)}>
-            Entre Shift
-          </button>
-          {onEnterAnonymousMaya && (
-            <button
-              type="button"
-              className="auth-anonymous-btn"
-              style={{ marginTop: "12px", maxWidth: "320px" }}
-              onClick={onEnterAnonymousMaya}
-            >
-              🤍 Talk to Maya privately (No login)
-            </button>
-          )}
+          <header className="auth-entry-header">
+            <p className="auth-entry-eyebrow">WELCOME TO SHIFTS</p>
+            <h1 id="auth-entry-title" className="auth-entry-title">
+              <span>Every moment deserves the right</span>{" "}
+              <em>way to think.</em>
+            </h1>
+            <p className="auth-entry-copy">One chat. Eleven specialized minds. Tap any orbiting Shift to preview, or enter straight in.</p>
+          </header>
+
+          <AuthPersonaWheel
+            enterRef={enterRef}
+            onEnterPortal={openPortal}
+            onEnterAnonymousMaya={onEnterAnonymousMaya}
+          />
         </section>
 
         {portalOpen && <div className="auth-portal-stage">
@@ -256,7 +263,7 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
             )}
             <h2>{resetDone ? "You're all set." : title}</h2>
             <p className="auth-description">
-              {resetDone ? "Your password has been updated. You're ready for your next conversation." : description}
+              {resetDone ? "Your password has been updated. You're ready for your next conversation." : activeDescription}
               {screen === "reset" && auth.session && !resetDone && <span className="auth-recovery-email">{auth.session.user.email}</span>}
             </p>
 
@@ -411,7 +418,10 @@ export default function AuthScreen({ auth, onEnterAnonymousMaya }) {
                 {onEnterAnonymousMaya && (screen === "login" || screen === "signup") && (
                   <div className="auth-anonymous-maya">
                     <button type="button" className="auth-anonymous-btn" onClick={onEnterAnonymousMaya}>
-                      🤍 Continue anonymously with Maya
+                      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                      </svg>
+                      <span>Continue anonymously with Maya</span>
                     </button>
                     <span className="auth-anonymous-hint">
                       No login needed · Calm space, breathing &amp; CBT tools
