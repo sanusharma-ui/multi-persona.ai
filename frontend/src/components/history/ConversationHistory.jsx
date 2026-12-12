@@ -26,7 +26,7 @@ export default function ConversationHistory({ history, onClose, onAction, onSele
     <div className="history-backdrop" onMouseDown={onClose}>
       <aside ref={panel} className="history-panel" role="dialog" aria-modal="true" aria-labelledby="history-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="history-heading"><h2 id="history-title">Your conversations</h2><button onClick={onClose} aria-label="Close history">×</button></div>
-        <p>Saved in this browser. Each conversation has its own AI context.</p>
+        <p role="status">{history.syncStatus}</p><button onClick={history.retrySync}>Sync now</button><p>Each conversation has its own AI context.</p>
         <button className="history-new" onClick={() => onAction(history.create)}>+ New conversation</button>
         <input aria-label="Search conversations" placeholder="Search conversations…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="history-list">
@@ -38,7 +38,7 @@ export default function ConversationHistory({ history, onClose, onAction, onSele
               </button>
               <div className="history-item-actions">
                 <button onClick={() => { const title = window.prompt("Conversation name", chat.title); if (title?.trim()) history.rename(chat.id, title); }}>Rename</button>
-                <button onClick={() => { if (window.confirm("Delete this saved conversation from this browser? This cannot be undone.")) onAction(() => history.remove(chat.id)); }}>Delete</button>
+                <button onClick={() => { if (window.confirm("Delete this conversation from your account and synced devices? This cannot be undone.")) onAction(() => history.remove(chat.id)); }}>Delete</button>
               </div>
             </div>
           ))}

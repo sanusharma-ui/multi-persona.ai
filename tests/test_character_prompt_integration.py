@@ -124,3 +124,49 @@ def test_provider_defaults_and_assistant_token_override(handler):
     assert handler.groq_client.chat.completions.create.call_args.kwargs["max_tokens"] == 3500
     handler.safe_groq_call(handler.groq_client, [], "test-model", max_output_tokens=8192)
     assert handler.groq_client.chat.completions.create.call_args.kwargs["max_tokens"] == 8192
+
+
+def test_text_fallback_uses_requested_order(handler):
+    expected = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+    assert handler.MODEL_PRIORITY == expected
+    handler.safe_groq_call = Mock(side_effect=[RuntimeError("429"), RuntimeError("unavailable"), "reply"])
+    assert handler.real_router([{"role": "user", "content": "hello"}]) == "reply"
+    assert [call.args[2] for call in handler.safe_groq_call.call_args_list] == expected
+
+
+def test_stream_fallback_and_partial_response(handler):
+    attempted = []
+
+    def stream(client, messages, model, **kwargs):
+        attempted.append(model)
+        if len(attempted) < 3:
+            raise RuntimeError("unavailable")
+        yield "reply"
+
+    handler.stream_groq_call = stream
+    assert list(handler.stream_llm_with_fallback([{"role": "user", "content": "hello"}])) == ["reply"]
+    assert attempted == handler.MODEL_PRIORITY
+
+    def interrupted(client, messages, model, **kwargs):
+        yield "partial"
+        raise RuntimeError("interrupted")
+
+    handler.stream_groq_call = Mock(side_effect=interrupted)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        list(handler.stream_llm_with_fallback([{"role": "user", "content": "hello"}]))
+    assert handler.stream_groq_call.call_count == 1
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_tool_requests_fall_back_in_order(handler, streaming):
+    message = Mock(content="reply", tool_calls=[])
+    delta = Mock(content="reply", tool_calls=[])
+    result = iter([Mock(choices=[Mock(delta=delta)])]) if streaming else Mock(choices=[Mock(message=message)])
+    create = handler.groq_client.chat.completions.create
+    create.side_effect = [RuntimeError("429"), RuntimeError("unavailable"), result]
+    messages = [{"role": "user", "content": "hello"}]
+    if streaming:
+        assert list(handler.stream_llm_with_tools(messages)) == [{"type": "delta", "text": "reply"}]
+    else:
+        assert handler.call_llm_with_tools(messages) == "reply"
+    assert [call.kwargs["model"] for call in create.call_args_list] == handler.MODEL_PRIORITY

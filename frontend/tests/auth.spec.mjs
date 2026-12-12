@@ -61,6 +61,35 @@ async function login(page, email = alice.email, password = "Password123!") {
   await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
+test("companions search, favorites and cloud history survive reload", async ({ page }) => {
+  await mockAuth(page);
+  let snapshot = { chats: [{ id: "cloud-chat", context: "cloud-context", mode: "personas", persona: "neo", title: "From another device", updated: 1, messages: [{ role: "user", content: "Cloud message" }] }], deleted: {}, preferences: {} };
+  await page.route("**/rest/v1/rpc/sync_companion_history", async (route) => {
+    const { mergeHistory } = await import("../src/lib/cloudHistory.js");
+    snapshot = mergeHistory(snapshot, route.request().postDataJSON().incoming);
+    await route.fulfill({ json: snapshot });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter Shift", exact: true }).click();
+  await login(page);
+  await expect(page.getByText("From another device", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "All Shifts" }).click();
+  await page.getByRole("textbox", { name: "Search companions" }).fill("coding");
+  await expect(page.getByRole("button", { name: "Favorite Neo", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Favorite Neo", exact: true }).click();
+  await page.getByRole("button", { name: "View profile", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Companion profile" })).toContainText("Debug this error");
+  await expect.poll(() => snapshot.preferences.favorites).toEqual(["neo"]);
+  await page.reload();
+  await page.getByRole("button", { name: "All Shifts" }).click();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Favorite Neo", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: "test-results/companion-gallery-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/companion-gallery-mobile.png" });
+  await page.getByRole("button", { name: "Close Shift gallery" }).click();
+});
+
 test("mobile composer returns to one line after sending and clearing long prompts", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await mockAuth(page);

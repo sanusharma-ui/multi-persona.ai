@@ -5,7 +5,6 @@ import io
 import logging
 import hashlib
 import time
-import random
 from typing import List, Dict, Any, Optional, Tuple, Iterator
 
 from dotenv import load_dotenv
@@ -137,8 +136,8 @@ PERIOD = 60
 # --------------------
 MODEL_PRIORITY = [
     "openai/gpt-oss-120b",
-    "qwen/qwen3.8-27b",
     "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b",
 ]
 
 # --------------------
@@ -809,9 +808,6 @@ def call_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: Op
         except Exception as groq_error:
             logger.error("Groq text model failed: %s | Error: %s", model, groq_error)
 
-            if "429" in str(groq_error):
-                time.sleep(3 + random.uniform(0, 1))
-
             continue
 
     try:
@@ -982,8 +978,6 @@ def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: 
             if emitted:
                 raise
             logger.error("Groq text stream failed: %s | Error: %s", model, groq_error)
-            if "429" in str(groq_error):
-                time.sleep(3 + random.uniform(0, 1))
 
     emitted = False
     try:

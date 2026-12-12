@@ -18,7 +18,7 @@
 - **Chat with images** or use voice input. Voice mode can also read responses aloud.
 - **Use Maya without signing in** for an anonymous, supportive conversation.
 - **Connect a local model** through an OpenAI-compatible endpoint, including a local or tunneled server.
-- **Keep your chats on your device.** Conversation history is stored in the browser and separated by account.
+- **Keep your chats across devices.** Account-scoped browser history syncs through Supabase after the [cloud history migration](docs/CLOUD_HISTORY.md) is applied.
 - **Use a responsive interface** with light/dark themes, onboarding, persona browsing, and conversation history.
 
 ## Meet the Shifts
@@ -53,7 +53,7 @@ FastAPI
   └─ Assistant tools and audio transcription
 ```
 
-Persona conversations and Assistant conversations use separate backend routes. A Supabase access token protects account routes; the API verifies it with Supabase rather than trusting a user ID supplied by the browser. The browser's conversation transcript stays in local storage; it is not synchronized to a cloud conversation database.
+Persona conversations and Assistant conversations use separate backend routes. A Supabase access token protects account routes; the API verifies it with Supabase rather than trusting a user ID supplied by the browser. Conversation transcripts stay cached in local storage and synchronize to Supabase after the cloud history migration is applied.
 
 ## Run locally
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import useChatController from "./hooks/useChatController";
 import { personaAvatars } from "./data/shifts";
 import AgreementPopup from "./components/onboarding/AgreementPopup";
@@ -44,6 +44,8 @@ export default function App() {
 function ChatApp({ user, onExitAnonymous }) {
   const isAnonymousMaya = Boolean(user?.isAnonymousMaya);
   const chat = useChatController(user.id, { isAnonymousMaya });
+  const { setIsGalleryOpen } = chat;
+  const closeGallery = useCallback(() => setIsGalleryOpen(false), [setIsGalleryOpen]);
   const [mayaToolsOpen, setMayaToolsOpen] = useState(false);
   const [mayaToolsTab, setMayaToolsTab] = useState("breathe");
   const [ariaToolsOpen, setAriaToolsOpen] = useState(false);
@@ -209,11 +211,13 @@ function ChatApp({ user, onExitAnonymous }) {
       )}
       {!isAnonymousMaya && chat.isGalleryOpen && (
         <ShiftGallery
+          preferences={chat.history.preferences}
+          onPreferences={chat.history.setPreferences}
           shifts={chat.PERSONAS}
           selectedShift={chat.selectedPersona}
           avatars={personaAvatars}
           onSelect={chat.chooseShift}
-          onClose={() => chat.setIsGalleryOpen(false)}
+          onClose={closeGallery}
         />
       )}
       {chat.pendingSwitch && (

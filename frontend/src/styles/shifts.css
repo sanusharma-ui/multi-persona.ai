@@ -1,4 +1,13 @@
 /* SHIFT PICKER & GALLERY (Calm 1px Border System) */
+.gallery-search { width: 100%; margin-top: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; }
+.gallery-preference { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; color: var(--muted); }
+.gallery-preference select, .companion-actions button, .companion-profile button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.companion-card { min-width: 0; }
+.companion-card .shift-card { width: 100%; }
+.companion-actions { display: flex; gap: 8px; padding: 8px 0 14px; }
+.companion-actions button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-light); }
+.companion-profile { padding: 20px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.companion-profile button { margin: 4px 8px 4px 0; }
 .shift-gallery-backdrop {
   position: fixed;
   inset: 0;

@@ -25,3 +25,8 @@ build/
 
 # Emotion engine memory (per-user/persona runtime state)
 backend/emotion/memory/*.json
+backend/memory/
+
+# Local Supabase connection metadata
+supabase/.temp/
+supabase/.branches/

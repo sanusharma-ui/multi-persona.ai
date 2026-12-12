@@ -109,7 +109,7 @@ function filenameFromContext(precedingText, code) {
     .reverse();
 
   for (const line of lines) {
-    const fileLabel = /(?:file|filename|path)\s*[:\-]\s*`?([^`\s]+)`?/i.exec(line);
+    const fileLabel = /(?:file|filename|path)\s*[:-]\s*`?([^`\s]+)`?/i.exec(line);
     if (fileLabel && looksLikeFilename(fileLabel[1])) {
       return sanitizeRelativePath(fileLabel[1]);
     }
