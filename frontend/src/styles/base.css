@@ -1,301 +1,401 @@
-/* CSS CUSTOM PROPERTIES */
+/* =========================================================
+   SHIFTS DESIGN TOKENS & BASE LAYER
+   ========================================================= */
 :root {
-  --bg: #ffffff;
-  --bg-persona: #ffffff;
-  --surface: rgba(255, 255, 255, 0.90);
-  --surface-2: #f4f4f5;
-  --surface-3: #e4e4e7;
-  --text: #09090b;
-  --text-secondary: #3f3f46;
-  --muted: #71717a;
-  --line: rgba(9, 9, 11, 0.09);
-  --brand: #6366f1;
-  --brand-light: rgba(99, 102, 241, 0.12);
-  --brand-hover: #4f46e5;
-  --brand-glow: rgba(99, 102, 241, 0.22);
-  --ambient-1: rgba(99, 102, 241, 0.09);
-  --ambient-2: rgba(129, 140, 248, 0.05);
-  --assistant-bg: transparent;
-  --user-bg: var(--brand);
-  --user-text: #ffffff;
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.06);
-  --shadow-lg: 0 12px 36px rgba(0,0,0,0.08);
-  --radius: 16px;
-  --radius-sm: 10px;
+  /* Color scheme: follows OS by default; overridden when <meta name="color-scheme"> changes */
+  color-scheme: light dark;
+
+  /* Font families (max 2) */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+
+  /* Fluid type scale */
+  --text-xs: clamp(0.75rem, 0.72rem + 0.1vw, 0.8125rem);
+  --text-sm: clamp(0.8125rem, 0.79rem + 0.12vw, 0.875rem);
+  --text-base: clamp(0.9375rem, 0.91rem + 0.12vw, 1rem);
+  --text-lg: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --text-hero: clamp(2rem, 1.65rem + 1.8vw, 2.85rem);
+
+  /* 4px / 8px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Radius scale */
   --radius-xs: 6px;
-  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-spring: 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius: 16px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+
+  /* Shadows (subtle structural elevation only, no colored glows) */
+  --shadow-sm: 0 1px 2px rgba(24, 23, 21, 0.04);
+  --shadow-md: 0 4px 14px rgba(24, 23, 21, 0.06);
+  --shadow-lg: 0 12px 32px rgba(24, 23, 21, 0.1);
+
+  /* Z-index scale */
+  --z-base: 1;
+  --z-header: 20;
+  --z-composer: 25;
+  --z-backdrop: 39;
+  --z-sidebar: 40;
+  --z-popover: 55;
+  --z-modal: 100;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --transition: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-spring: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Layout dimensions */
+  --content-max: 720px;
+  --sidebar-width: 272px;
+  --target-size: 36px;
+
+  /* Light theme raw & semantic tokens */
+  --bg: #FAF9F6;
+  --bg-persona: var(--bg);
+  --surface: #FFFFFF;
+  --surface-2: #F3F1EC;
+  --surface-3: #E8E4DC;
+  --text: #181715;
+  --text-secondary: #4A4742;
+  --muted: #6B665E;
+  --line: rgba(24, 23, 21, 0.10);
+  --line-strong: rgba(24, 23, 21, 0.22);
+
+  /* Default confident accent: Warm Terracotta (Aisha) */
+  --brand: #C25638;
+  --brand-hover: #A94529;
+  --brand-light: rgba(194, 86, 56, 0.10);
+  --brand-glow: rgba(194, 86, 56, 0.18);
+  --brand-ink: #FFFFFF;
+
+  --assistant-bg: transparent;
+  --user-bg: #F1EFEA;
+  --user-text: #181715;
+
+  --scrollbar-thumb: rgba(24, 23, 21, 0.18);
+  --scrollbar-track: transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: var(--brand);
 }
 
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+/* Dark theme tokens (class-based for immediate toggle + system fallback) */
 .dark {
-  --bg: #09090b;
-  --bg-persona: #09090b;
-  --surface: rgba(17, 17, 20, 0.88);
-  --surface-2: #141418;
-  --surface-3: #222228;
-  --text: #fafafa;
-  --text-secondary: #a1a1aa;
-  --muted: #71717a;
-  --line: rgba(255, 255, 255, 0.08);
-  --brand: #818cf8;
-  --brand-light: rgba(129, 140, 248, 0.14);
-  --brand-hover: #6366f1;
-  --brand-glow: rgba(129, 140, 248, 0.22);
-  --ambient-1: rgba(99, 102, 241, 0.18);
-  --ambient-2: rgba(129, 140, 248, 0.10);
+  color-scheme: dark;
+  --bg: #151413;
+  --bg-persona: var(--bg);
+  --surface: #1D1C1A;
+  --surface-2: #252320;
+  --surface-3: #302D29;
+  --text: #F3F1EC;
+  --text-secondary: #C6C1B8;
+  --muted: #9D978D;
+  --line: rgba(243, 241, 236, 0.10);
+  --line-strong: rgba(243, 241, 236, 0.24);
+
+  --brand: #E07A5B;
+  --brand-hover: #EB8E72;
+  --brand-light: rgba(224, 122, 91, 0.14);
+  --brand-glow: rgba(224, 122, 91, 0.22);
+  --brand-ink: #151413;
+
   --assistant-bg: transparent;
-  --user-bg: var(--surface-2);
-  --user-text: #f8fafc;
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.4);
-  --shadow-lg: 0 12px 40px rgba(0,0,0,0.5);
+  --user-bg: #252320;
+  --user-text: #F3F1EC;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.5);
+
+  --scrollbar-thumb: rgba(243, 241, 236, 0.18);
 }
 
 /* =========================================================
-   PERSONA PALETTES & AMBIENT ATMOSPHERES
+   PER-SHIFT ACCENT TOKENS (Applied sparingly)
    ========================================================= */
-
-/* 1. Default (Aisha) */
 .persona-default {
-  --bg-persona: #f7f8ff;
-  --brand: #6366f1;
-  --brand-light: rgba(99, 102, 241, 0.14);
-  --brand-hover: #4f46e5;
-  --brand-glow: rgba(99, 102, 241, 0.25);
-  --ambient-1: rgba(99, 102, 241, 0.10);
-  --ambient-2: rgba(129, 140, 248, 0.06);
+  --brand: #C25638;
+  --brand-hover: #A94529;
+  --brand-light: rgba(194, 86, 56, 0.10);
+  --brand-glow: rgba(194, 86, 56, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-default, .dark .persona-default {
-  --bg-persona: #0c0e17;
-  --brand: #818cf8;
-  --ambient-1: rgba(99, 102, 241, 0.20);
-  --ambient-2: rgba(129, 140, 248, 0.12);
+  --brand: #E07A5B;
+  --brand-hover: #EB8E72;
+  --brand-light: rgba(224, 122, 91, 0.14);
+  --brand-glow: rgba(224, 122, 91, 0.22);
+  --brand-ink: #151413;
 }
 
-/* 2. Maya (Therapist — soft calming sage & warm mist) */
 .persona-maya {
-  --bg-persona: #f4f9f6;
-  --brand: #3d8b74;
-  --brand-light: rgba(61, 139, 116, 0.13);
-  --brand-hover: #2f725e;
-  --brand-glow: rgba(61, 139, 116, 0.20);
-  --ambient-1: rgba(61, 139, 116, 0.09);
-  --ambient-2: rgba(134, 200, 178, 0.08);
+  --brand: #2D6A58;
+  --brand-hover: #225445;
+  --brand-light: rgba(45, 106, 88, 0.11);
+  --brand-glow: rgba(45, 106, 88, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-maya, .dark .persona-maya {
-  --bg-persona: #0a1411;
-  --brand: #6ee7b7;
-  --ambient-1: rgba(52, 211, 153, 0.16);
-  --ambient-2: rgba(20, 184, 166, 0.10);
+  --brand: #65B89D;
+  --brand-hover: #7BC5AD;
+  --brand-light: rgba(101, 184, 157, 0.14);
+  --brand-glow: rgba(101, 184, 157, 0.22);
+  --brand-ink: #101A16;
 }
 
-/* 3. Zenith (Study Tutor) */
 .persona-zenith {
-  --bg-persona: #f4faf7;
-  --brand: #10b981;
-  --brand-light: rgba(16, 185, 129, 0.14);
-  --brand-hover: #059669;
-  --brand-glow: rgba(16, 185, 129, 0.28);
-  --ambient-1: rgba(16, 185, 129, 0.11);
-  --ambient-2: rgba(5, 150, 105, 0.06);
+  --brand: #2A6F4E;
+  --brand-hover: #20583D;
+  --brand-light: rgba(42, 111, 78, 0.11);
+  --brand-glow: rgba(42, 111, 78, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-zenith, .dark .persona-zenith {
-  --bg-persona: #07140e;
-  --ambient-1: rgba(16, 185, 129, 0.20);
-  --ambient-2: rgba(5, 150, 105, 0.13);
+  --brand: #5CB88A;
+  --brand-hover: #72C59B;
+  --brand-light: rgba(92, 184, 138, 0.14);
+  --brand-glow: rgba(92, 184, 138, 0.22);
+  --brand-ink: #101A14;
 }
 
-/* 4. Aria (English Coach) */
 .persona-aria {
-  --bg-persona: #f2fafc;
-  --brand: #0ea5e9;
-  --brand-light: rgba(14, 165, 233, 0.14);
-  --brand-hover: #0284c7;
-  --brand-glow: rgba(14, 165, 233, 0.28);
-  --ambient-1: rgba(14, 165, 233, 0.11);
-  --ambient-2: rgba(6, 182, 212, 0.06);
+  --brand: #1D6D8C;
+  --brand-hover: #165770;
+  --brand-light: rgba(29, 109, 140, 0.11);
+  --brand-glow: rgba(29, 109, 140, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-aria, .dark .persona-aria {
-  --bg-persona: #071219;
-  --ambient-1: rgba(14, 165, 233, 0.21);
-  --ambient-2: rgba(6, 182, 212, 0.13);
+  --brand: #58B0D4;
+  --brand-hover: #6FBEDD;
+  --brand-light: rgba(88, 176, 212, 0.14);
+  --brand-glow: rgba(88, 176, 212, 0.22);
+  --brand-ink: #0D181D;
 }
 
-/* 5. Vikram (Career Coach) */
 .persona-vikram {
-  --bg-persona: #fcf9f2;
-  --brand: #f59e0b;
-  --brand-light: rgba(245, 158, 11, 0.14);
-  --brand-hover: #d97706;
-  --brand-glow: rgba(245, 158, 11, 0.28);
-  --ambient-1: rgba(245, 158, 11, 0.11);
-  --ambient-2: rgba(234, 88, 12, 0.06);
+  --brand: #A85B10;
+  --brand-hover: #8C4A0B;
+  --brand-light: rgba(168, 91, 16, 0.11);
+  --brand-glow: rgba(168, 91, 16, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-vikram, .dark .persona-vikram {
-  --bg-persona: #151007;
-  --ambient-1: rgba(245, 158, 11, 0.22);
-  --ambient-2: rgba(234, 88, 12, 0.13);
+  --brand: #E29B4B;
+  --brand-hover: #EAA961;
+  --brand-light: rgba(226, 155, 75, 0.14);
+  --brand-glow: rgba(226, 155, 75, 0.22);
+  --brand-ink: #1A140C;
 }
 
-/* 6. Neo (Coding Buddy) */
 .persona-neo {
-  --bg-persona: #f3faf5;
-  --brand: #22c55e;
-  --brand-light: rgba(34, 197, 94, 0.14);
-  --brand-hover: #16a34a;
-  --brand-glow: rgba(34, 197, 94, 0.28);
-  --ambient-1: rgba(34, 197, 94, 0.11);
-  --ambient-2: rgba(16, 185, 129, 0.06);
+  --brand: #1E7246;
+  --brand-hover: #175A37;
+  --brand-light: rgba(30, 114, 70, 0.11);
+  --brand-glow: rgba(30, 114, 70, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-neo, .dark .persona-neo {
-  --bg-persona: #07140a;
-  --ambient-1: rgba(34, 197, 94, 0.21);
-  --ambient-2: rgba(16, 185, 129, 0.13);
+  --brand: #55BD84;
+  --brand-hover: #6ACA95;
+  --brand-light: rgba(85, 189, 132, 0.14);
+  --brand-glow: rgba(85, 189, 132, 0.22);
+  --brand-ink: #0F1A14;
 }
 
-/* 7. Pulse (Reality Check) */
 .persona-pulse {
-  --bg-persona: #fcf5f7;
-  --brand: #f43f5e;
-  --brand-light: rgba(244, 63, 94, 0.14);
-  --brand-hover: #e11d48;
-  --brand-glow: rgba(244, 63, 94, 0.28);
-  --ambient-1: rgba(244, 63, 94, 0.12);
-  --ambient-2: rgba(239, 68, 68, 0.06);
+  --brand: #B8324F;
+  --brand-hover: #992740;
+  --brand-light: rgba(184, 50, 79, 0.11);
+  --brand-glow: rgba(184, 50, 79, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-pulse, .dark .persona-pulse {
-  --bg-persona: #16080d;
-  --ambient-1: rgba(244, 63, 94, 0.22);
-  --ambient-2: rgba(239, 68, 68, 0.13);
+  --brand: #E56B84;
+  --brand-hover: #EC8197;
+  --brand-light: rgba(229, 107, 132, 0.14);
+  --brand-glow: rgba(229, 107, 132, 0.22);
+  --brand-ink: #1C0F12;
 }
 
-/* 8. Nyra (Creative Writer) */
 .persona-nyra {
-  --bg-persona: #fcf6fa;
-  --brand: #ec4899;
-  --brand-light: rgba(236, 72, 153, 0.14);
-  --brand-hover: #db2777;
-  --brand-glow: rgba(236, 72, 153, 0.28);
-  --ambient-1: rgba(236, 72, 153, 0.12);
-  --ambient-2: rgba(168, 85, 247, 0.06);
+  --brand: #9F386E;
+  --brand-hover: #842B5A;
+  --brand-light: rgba(159, 56, 110, 0.11);
+  --brand-glow: rgba(159, 56, 110, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-nyra, .dark .persona-nyra {
-  --bg-persona: #170914;
-  --ambient-1: rgba(236, 72, 153, 0.23);
-  --ambient-2: rgba(168, 85, 247, 0.14);
+  --brand: #D872A7;
+  --brand-hover: #E087B5;
+  --brand-light: rgba(216, 114, 167, 0.14);
+  --brand-glow: rgba(216, 114, 167, 0.22);
+  --brand-ink: #1A0F15;
 }
 
-/* 9. Kaya (Fitness & Diet) */
 .persona-kaya {
-  --bg-persona: #fcf8f3;
-  --brand: #f97316;
-  --brand-light: rgba(249, 115, 22, 0.14);
-  --brand-hover: #ea580c;
-  --brand-glow: rgba(249, 115, 22, 0.28);
-  --ambient-1: rgba(249, 115, 22, 0.12);
-  --ambient-2: rgba(245, 158, 11, 0.06);
+  --brand: #B54D16;
+  --brand-hover: #973E10;
+  --brand-light: rgba(181, 77, 22, 0.11);
+  --brand-glow: rgba(181, 77, 22, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-kaya, .dark .persona-kaya {
-  --bg-persona: #160d05;
-  --ambient-1: rgba(249, 115, 22, 0.23);
-  --ambient-2: rgba(245, 158, 11, 0.13);
+  --brand: #E68853;
+  --brand-hover: #EC9A6C;
+  --brand-light: rgba(230, 136, 83, 0.14);
+  --brand-glow: rgba(230, 136, 83, 0.22);
+  --brand-ink: #1C120C;
 }
 
-/* 10. Artha (FinBuddy) */
 .persona-artha {
-  --bg-persona: #f3faf7;
-  --brand: #059669;
-  --brand-light: rgba(5, 150, 105, 0.14);
-  --brand-hover: #047857;
-  --brand-glow: rgba(5, 150, 105, 0.28);
-  --ambient-1: rgba(5, 150, 105, 0.11);
-  --ambient-2: rgba(16, 185, 129, 0.06);
+  --brand: #1E6B59;
+  --brand-hover: #165546;
+  --brand-light: rgba(30, 107, 89, 0.11);
+  --brand-glow: rgba(30, 107, 89, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-artha, .dark .persona-artha {
-  --bg-persona: #07130e;
-  --ambient-1: rgba(5, 150, 105, 0.20);
-  --ambient-2: rgba(16, 185, 129, 0.13);
+  --brand: #54B39D;
+  --brand-hover: #6AC1AD;
+  --brand-light: rgba(84, 179, 157, 0.14);
+  --brand-glow: rgba(84, 179, 157, 0.22);
+  --brand-ink: #0E1917;
 }
 
-/* 11. Diya (Hinglish Bestie) */
 .persona-diya {
-  --bg-persona: #fcf6fc;
-  --brand: #d946ef;
-  --brand-light: rgba(217, 70, 239, 0.14);
-  --brand-hover: #c026d3;
-  --brand-glow: rgba(217, 70, 239, 0.28);
-  --ambient-1: rgba(217, 70, 239, 0.12);
-  --ambient-2: rgba(236, 72, 153, 0.07);
+  --brand: #8E3786;
+  --brand-hover: #752B6E;
+  --brand-light: rgba(142, 55, 134, 0.11);
+  --brand-glow: rgba(142, 55, 134, 0.18);
+  --brand-ink: #FFFFFF;
 }
 .dark.persona-diya, .dark .persona-diya {
-  --bg-persona: #140818;
-  --ambient-1: rgba(217, 70, 239, 0.23);
-  --ambient-2: rgba(236, 72, 153, 0.14);
+  --brand: #CF76C8;
+  --brand-hover: #D98CD3;
+  --brand-light: rgba(207, 118, 200, 0.14);
+  --brand-glow: rgba(207, 118, 200, 0.22);
+  --brand-ink: #1A0E19;
 }
 
-/* RESET & BASE */
+/* =========================================================
+   BASE & RESET
+   ========================================================= */
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
+
 html, body, #root {
   height: 100%;
 }
+
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: var(--bg-persona, var(--bg));
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
+  overflow-wrap: break-word;
   min-width: 320px;
 }
 
-/* APP CONTAINER WITH DYNAMIC AMBIENT LIGHTING */
+/* App Shell: Sidebar + Workspace Column */
 .app {
-  height: 100vh;
   height: 100dvh;
+  width: 100%;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   position: relative;
   overflow: hidden;
-  isolation: isolate;
-  background:
-    radial-gradient(ellipse 68% 28% at 50% 0%, color-mix(in srgb, var(--brand) 5%, transparent), transparent 72%),
-    var(--bg);
-  transition: background-color 0.35s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
+  background: var(--bg);
+  color: var(--text);
+  transition: background-color var(--duration-base) var(--ease-out),
+              color var(--duration-fast) ease;
 }
 
-.dark.app {
-  background:
-    radial-gradient(ellipse 68% 30% at 50% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 72%),
-    var(--bg);
-}
-
-/* Keep persona accent colors without muddying the clean dark/light canvas */
 .app.persona-default,
 .app[class*="persona-"] {
   --bg-persona: var(--bg);
 }
 
-/* Custom subtle scrollbar so no harsh line cuts across screen */
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+.workspace-column {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
 }
-::-webkit-scrollbar-track {
-  background: transparent;
+
+/* Visually hidden utility (accessible to screen readers, visible on focus-within for skip links) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
-::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 999px;
-  transition: background var(--transition);
+
+/* Global accessible focus ring (high contrast, Forced Colors safe) */
+:where(a:any-link, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
-:hover::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 28%, transparent);
+
+@media (forced-colors: active) {
+  :where(a:any-link, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
-::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--muted) 50%, transparent);
+
+/* Legacy WebKit scrollbar fallback when scrollbar-color is unsupported */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
 }

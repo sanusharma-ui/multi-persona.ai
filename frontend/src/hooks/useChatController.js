@@ -21,9 +21,38 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
   const [input, setInput] = useState("");
   const [imagePreview, setImagePreview] = useState(null);
 
-  const [isDarkMode, setIsDarkMode] = useState(
-    () => readPreference("darkMode") === "true",
+  const [systemDark, setSystemDark] = useState(
+    () => Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches),
   );
+  const [themeMode, setThemeModeState] = useState(() => {
+    const scheme = readPreference("color-scheme");
+    if (scheme === "light" || scheme === "dark") return scheme;
+    const legacy = readPreference("darkMode");
+    if (legacy === "true") return "dark";
+    if (legacy === "false") return "light";
+    return "system";
+  });
+  const isDarkMode = themeMode === "system" ? systemDark : themeMode === "dark";
+
+  const setThemeMode = useCallback((mode) => {
+    const next = mode === "light" || mode === "dark" ? mode : "system";
+    setThemeModeState(next);
+    try {
+      if (next === "system") {
+        localStorage.removeItem("color-scheme");
+        localStorage.removeItem("darkMode");
+      } else {
+        localStorage.setItem("color-scheme", next);
+        localStorage.setItem("darkMode", String(next === "dark"));
+      }
+    } catch { /* Preferences remain available in React state for this visit. */ }
+  }, []);
+
+  const setIsDarkMode = useCallback((updater) => {
+    const nextDark = typeof updater === "function" ? updater(isDarkMode) : Boolean(updater);
+    setThemeMode(nextDark ? "dark" : "light");
+  }, [isDarkMode, setThemeMode]);
+
   const isAssistant = !isAnonymousMaya && history.active.mode === "assistant";
   const selectedPersona = isAnonymousMaya ? "maya" : isAssistant ? "assistant" : history.active.persona;
   const setSelectedPersona = history.setPersona;
@@ -85,11 +114,33 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
   }, []);
 
   useEffect(() => {
-    writePreference("darkMode", String(isDarkMode));
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!media) return;
+    const onSystemChange = (event) => setSystemDark(event.matches);
+    media.addEventListener?.("change", onSystemChange);
+    const onStorage = (event) => {
+      if (event.key === "color-scheme") {
+        setThemeModeState(event.newValue === "light" || event.newValue === "dark" ? event.newValue : "system");
+      } else if (event.key === "darkMode" && !readPreference("color-scheme")) {
+        setThemeModeState(event.newValue === "true" ? "dark" : event.newValue === "false" ? "light" : "system");
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      media.removeEventListener?.("change", onSystemChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
     document.documentElement.classList.toggle("dark", isDarkMode);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", isDarkMode ? "#09090b" : "#ffffff");
-  }, [isDarkMode]);
+    const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+    if (schemeMeta) {
+      schemeMeta.setAttribute("content", themeMode === "system" ? "light dark" : themeMode);
+    }
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute("content", isDarkMode ? "#151413" : "#FAF9F6");
+  }, [isDarkMode, themeMode]);
 
   useEffect(() => {
     if (!isAnonymousMaya && selectedPersona !== "assistant") writePreference("selectedPersona", selectedPersona);
@@ -282,7 +333,8 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     hasAgreed, handleAgree, isOnboardingOpen, completeOnboarding,
     history, messages, historyOpen, setHistoryOpen, closeHistory,
     composerError, setComposerError, input, setInput, imagePreview, onRemoveImage,
-    isDarkMode, setIsDarkMode, selectedPersona, currentPersonaName, currentAvatar,
+    isDarkMode, setIsDarkMode, themeMode, setThemeMode,
+    selectedPersona, currentPersonaName, currentAvatar,
     personaList, PERSONAS, isGalleryOpen, setIsGalleryOpen, isCouncilMode, setIsCouncilMode,
     loading, isStreaming, coldStart, handleImageUpload, stopResponse,
     changeConversation, clearChat, chooseShift, sendMessage, regenerateLast,
@@ -292,5 +344,4 @@ export default function useChatController(userId, { isAnonymousMaya = false } = 
     voiceMode, setVoiceMode,
     retryMessage,
   };
-
 }

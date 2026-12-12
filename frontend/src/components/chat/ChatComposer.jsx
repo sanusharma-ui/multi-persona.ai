@@ -1,5 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { getAccessToken } from "../../lib/auth";
+import {
+  IconPlus,
+  IconPaperclip,
+  IconMic,
+  IconSend,
+  IconClose,
+  IconCouncil,
+  IconVolume,
+  IconRefresh,
+} from "../common/BrandMarks";
 
 export default function ChatComposer({
   isAssistant,
@@ -27,7 +37,12 @@ export default function ChatComposer({
   sendMessage,
   currentPersonaName,
 }) {
+  const inputId = useId();
+  const optionsMenuId = useId();
   const textareaRef = useRef(null);
+  const optionsRef = useRef(null);
+  const optionsTriggerRef = useRef(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [speechSupported] = useState(() =>
@@ -39,6 +54,28 @@ export default function ChatComposer({
   const chunksRef = useRef([]);
 
   const shortName = currentPersonaName ? currentPersonaName.split(" ")[0] : "Shift";
+  const showCouncilOption = !isAssistant && !isAnonymousMaya && selectedPersona !== "maya";
+
+  // Close composer "+" options popover on outside click or Escape
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const handlePointerDown = (event) => {
+      if (!optionsRef.current?.contains(event.target)) setOptionsOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOptionsOpen(false);
+        optionsTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [optionsOpen]);
 
   const stopMediaStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -157,7 +194,6 @@ export default function ChatComposer({
     }
   }, [isListening, isTranscribing, sendMessage, setComposerError, setInput, stopMediaStream, transcribeBlob, voiceMode]);
 
-  // Clean up recorder and recognition on unmount
   useEffect(() => {
     return () => {
       try {
@@ -173,14 +209,13 @@ export default function ChatComposer({
     };
   }, [stopMediaStream]);
 
-  // Auto-resize textarea
+  // Fallback auto-resize when CSS field-sizing: content is not supported
   useLayoutEffect(() => {
     const field = textareaRef.current;
-    if (!field) return;
+    if (!field || window.CSS?.supports?.("field-sizing", "content")) return;
     const resize = () => {
-      // Measure at the natural height, without an animated previous height.
       field.style.height = "auto";
-      if (input) field.style.height = Math.min(field.scrollHeight, 140) + "px";
+      if (input) field.style.height = Math.min(field.scrollHeight, 144) + "px";
       else field.scrollTop = 0;
     };
     resize();
@@ -195,6 +230,12 @@ export default function ChatComposer({
   }, [input]);
 
   const canSend = !loading && !isStreaming && (input.trim().length > 0 || Boolean(imagePreview));
+  const fieldLabel = isAssistant ? "Message Assistant" : `Message ${currentPersonaName}`;
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    if (canSend) sendMessage();
+  };
 
   return (
     <div className="input-shell">
@@ -204,179 +245,238 @@ export default function ChatComposer({
         </p>
       )}
 
-      {/* Quick Actions Bar */}
-      <div className="quick-actions">
-        {!isAssistant && !isAnonymousMaya && selectedPersona !== "maya" && (
-          <button
-            className={`quick-btn council-toggle ${isCouncilMode ? "active" : ""}`}
-            onClick={() => setIsCouncilMode((value) => !value)}
-            disabled={loading || isStreaming}
-            title="Ask Neo, Pulse, and Nyra for three distinct perspectives"
-          >
-            <span className="council-spark">✦</span>
-            <span>Council {isCouncilMode ? "Active" : "Off"}</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          className={`quick-btn ${voiceMode ? "active" : ""}`}
-          onClick={() => setVoiceMode((value) => !value)}
-          disabled={loading || isStreaming}
-          title="Auto-send voice recordings and speak replies aloud"
-        >
-          <span aria-hidden="true">🎙️</span>
-          <span>Voice {voiceMode ? "On" : "Off"}</span>
-        </button>
-
-        <button
-          className="quick-btn"
-          onClick={regenerateLast}
-          disabled={loading || !canRegenerate}
-          title="Regenerate last response"
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10" />
-            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-          </svg>
-          <span>Regenerate</span>
-        </button>
-
-        {(loading || isStreaming) && (
-          <button
-            className="quick-btn danger stop-btn"
-            onClick={stopResponse}
-            title="Stop generating"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
-              <rect x="4" y="4" width="16" height="16" rx="3" />
-            </svg>
-            <span>Stop</span>
-          </button>
-        )}
-
-        <div className="composer-persona-pill" title={`Direct conversation with ${currentPersonaName}`}>
-          <span className="persona-pill-dot" />
-          <span>@{shortName}</span>
-        </div>
-      </div>
-
-      {/* Floating Island Composer */}
-      <div className={`composer ${isListening ? "listening-active" : ""}`}>
+      <form
+        className={`composer ${isListening ? "listening-active" : ""}`}
+        onSubmit={handleSubmit}
+      >
         {imagePreview && (
           <div className="preview-container">
-            <img src={imagePreview} alt="Preview" className="preview-image" />
+            <img src={imagePreview} alt="Attachment preview" className="preview-image" />
             <button
+              type="button"
               className="remove-preview"
               onClick={onRemoveImage}
               aria-label="Remove image preview"
-              title="Remove image"
             >
-              ✕
+              <IconClose size={12} />
             </button>
           </div>
         )}
 
-        <div className="composer-row">
-          {/* Image Upload Button */}
-          {!isAnonymousMaya && (
-            <label
-              className={`icon-btn file-btn ${isCouncilMode ? "disabled" : ""}`}
-              title={isCouncilMode ? "Turn off Council to attach an image" : "Attach image"}
-            >
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                onChange={handleImageUpload}
-                disabled={loading || isStreaming || isCouncilMode}
-                aria-label="Attach image"
-              />
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-              </svg>
-            </label>
-          )}
-
-          {/* Voice Input (Speech-to-Text) Button */}
-          {speechSupported && !isAnonymousMaya && (
-            <button
-              type="button"
-              className={`icon-btn mic-btn ${isListening ? "active-listening" : ""}`}
-              onClick={toggleListening}
-              disabled={loading || isStreaming || isTranscribing}
-              title={isTranscribing ? "Transcribing…" : isListening ? "Listening... Click to stop" : "Voice input (Whisper)"}
-              aria-label="Voice input"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                <line x1="12" y1="19" x2="12" y2="22" />
-              </svg>
-            </button>
-          )}
-
-          {/* Text Area */}
-          <textarea
-            ref={textareaRef}
-            aria-label={isAssistant ? "Message Assistant" : `Message ${currentPersonaName}`}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                if (canSend) sendMessage();
-              }
-            }}
-            placeholder={
-              isTranscribing
-                ? "Transcribing voice…"
-                : isListening
-                ? "Listening... speak now"
-                : isCouncilMode
-                ? "Ask the Council (Neo, Pulse & Nyra)..."
-                : `Message ${shortName}...`
+        <label htmlFor={inputId} className="visually-hidden">
+          {fieldLabel}
+        </label>
+        <textarea
+          id={inputId}
+          ref={textareaRef}
+          aria-label={fieldLabel}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              e.preventDefault();
+              if (canSend) sendMessage();
             }
-            disabled={loading || isStreaming}
-            className="input-field"
-            rows={1}
-          />
+          }}
+          placeholder={
+            isTranscribing
+              ? "Transcribing voice…"
+              : isListening
+              ? "Listening… speak now"
+              : isCouncilMode
+              ? "Ask Neo, Pulse & Nyra…"
+              : `Reply to ${shortName}…`
+          }
+          disabled={loading || isStreaming}
+          className="input-field"
+          rows={1}
+        />
 
-          {/* Clear input text button */}
-          {input.length > 0 && !loading && !isStreaming && (
+        <div className="composer-bar">
+          <div className="composer-tools-left" ref={optionsRef}>
+            {/* "+" Options Menu Trigger */}
+            <div className="composer-menu-anchor">
+              <button
+                ref={optionsTriggerRef}
+                type="button"
+                className={`icon-btn composer-plus-btn ${(isCouncilMode || voiceMode) ? "has-active" : ""}`}
+                onClick={() => setOptionsOpen((prev) => !prev)}
+                aria-expanded={optionsOpen}
+                aria-controls={optionsMenuId}
+                aria-label="Chat options and tools"
+                title="Options"
+              >
+                <IconPlus size={17} />
+              </button>
+
+              {optionsOpen && (
+                <div
+                  id={optionsMenuId}
+                  className="composer-options-popover"
+                  role="region"
+                  aria-label="Message options"
+                >
+                  {showCouncilOption && (
+                    <button
+                      type="button"
+                      className={`composer-option-item ${isCouncilMode ? "active" : ""}`}
+                      onClick={() => {
+                        setIsCouncilMode((value) => !value);
+                        setOptionsOpen(false);
+                      }}
+                      disabled={loading || isStreaming}
+                      aria-pressed={isCouncilMode}
+                    >
+                      <IconCouncil size={16} />
+                      <span className="composer-option-copy">
+                        <strong>Council mode</strong>
+                        <small>Three perspectives: Neo, Pulse &amp; Nyra</small>
+                      </span>
+                      <span className="composer-option-state">{isCouncilMode ? "On" : "Off"}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className={`composer-option-item ${voiceMode ? "active" : ""}`}
+                    onClick={() => {
+                      setVoiceMode((value) => !value);
+                      setOptionsOpen(false);
+                    }}
+                    disabled={loading || isStreaming}
+                    aria-pressed={voiceMode}
+                  >
+                    <IconVolume size={16} />
+                    <span className="composer-option-copy">
+                      <strong>Voice mode</strong>
+                      <small>Auto-send recordings &amp; read replies aloud</small>
+                    </span>
+                    <span className="composer-option-state">{voiceMode ? "On" : "Off"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="composer-option-item"
+                    onClick={() => {
+                      setOptionsOpen(false);
+                      regenerateLast();
+                    }}
+                    disabled={loading || !canRegenerate}
+                  >
+                    <IconRefresh size={15} />
+                    <span className="composer-option-copy">
+                      <strong>Regenerate</strong>
+                      <small>Ask for another response</small>
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Attach Image */}
+            {!isAnonymousMaya && (
+              <label
+                className={`icon-btn file-btn ${isCouncilMode ? "disabled" : ""}`}
+                title={isCouncilMode ? "Turn off Council to attach an image" : "Attach image"}
+              >
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  onChange={handleImageUpload}
+                  disabled={loading || isStreaming || isCouncilMode}
+                  aria-label="Attach image"
+                />
+                <IconPaperclip size={17} />
+              </label>
+            )}
+
+            {/* Voice Input */}
+            {speechSupported && !isAnonymousMaya && (
+              <button
+                type="button"
+                className={`icon-btn mic-btn ${isListening ? "active-listening" : ""}`}
+                onClick={toggleListening}
+                disabled={loading || isStreaming || isTranscribing}
+                title={isTranscribing ? "Transcribing…" : isListening ? "Listening… Click to stop" : "Voice input"}
+                aria-label="Voice input"
+              >
+                <IconMic size={17} />
+              </button>
+            )}
+
+            {/* Quiet Active Mode Indicators */}
+            {isCouncilMode && (
+              <button
+                type="button"
+                className="composer-active-tag"
+                onClick={() => setIsCouncilMode(false)}
+                title="Council mode active — click to turn off"
+              >
+                <span className="composer-tag-dot" aria-hidden="true" />
+                <span>Council</span>
+                <IconClose size={11} />
+              </button>
+            )}
+            {voiceMode && (
+              <button
+                type="button"
+                className="composer-active-tag"
+                onClick={() => setVoiceMode(false)}
+                title="Voice mode active — click to turn off"
+              >
+                <span className="composer-tag-dot" aria-hidden="true" />
+                <span>Voice</span>
+                <IconClose size={11} />
+              </button>
+            )}
+          </div>
+
+          <div className="composer-tools-right">
+            {input.length > 0 && !loading && !isStreaming && (
+              <button
+                type="button"
+                className="clear-input-btn"
+                onClick={() => setInput("")}
+                aria-label="Clear input text"
+                title="Clear input"
+              >
+                <IconClose size={14} />
+              </button>
+            )}
+
+            {(loading || isStreaming) && (
+              <button
+                type="button"
+                className="stop-btn"
+                onClick={stopResponse}
+                aria-label="Stop generating"
+                title="Stop generating"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="2" />
+                </svg>
+                <span>Stop</span>
+              </button>
+            )}
+
             <button
-              type="button"
-              className="clear-input-btn"
-              onClick={() => setInput("")}
-              aria-label="Clear input text"
-              title="Clear input"
+              type="submit"
+              disabled={!canSend}
+              className={`send-btn ${canSend ? "ready" : ""}`}
+              aria-label="Send message"
+              title="Send message"
             >
-              ✕
+              <IconSend size={16} />
             </button>
-          )}
-
-          {/* Send Button */}
-          <button
-            onClick={() => sendMessage()}
-            disabled={!canSend}
-            className={`send-btn ${canSend ? "ready" : ""}`}
-            aria-label="Send message"
-            title="Send (Enter)"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <line x1="22" y1="2" x2="11" y2="13" />
-              <polygon points="22 2 15 22 11 13 2 9 22 2" />
-            </svg>
-          </button>
+          </div>
         </div>
-      </div>
+      </form>
 
-      {/* Composer Hint Footer */}
+      {/* Desktop-only keyboard shortcut hint */}
       <div className="composer-hint">
         <span className="hint-keys">
           <kbd className="kbd-badge">Enter</kbd> to send · <kbd className="kbd-badge">Shift + Enter</kbd> for new line
-        </span>
-        <span className="hint-feedback">
-          Shifts AI · <a href="mailto:sanusharma000aaa@gmail.com?subject=Shifts%20AI%20Feedback">Feedback</a>
         </span>
       </div>
     </div>

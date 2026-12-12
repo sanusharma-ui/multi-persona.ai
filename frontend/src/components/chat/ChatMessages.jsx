@@ -6,6 +6,7 @@ import { MAYA_DISCLAIMER } from "../../data/mayaWellness";
 import MayaCrisisCard from "../maya/MayaCrisisCard";
 import { downloadCodeFile, downloadCodeZip, extractCodeFiles } from "../../lib/codeDownload";
 import { speakText } from "../../lib/speech";
+import { ShiftAvatar, IconCouncil } from "../common/BrandMarks";
 
 function UserMessageItem({ message }) {
   const [copied, setCopied] = useState(false);
@@ -91,7 +92,14 @@ function AssistantMessageItem({ message, avatar, name, isAssistant, loading, ret
     <article className={`message-row assistant ${message.council ? "council-reply" : ""}`}>
       <div className="assistant-message-content">
         <div className="assistant-header">
-          <div className="assistant-avatar" aria-hidden="true">{avatar}</div>
+          <div className="assistant-avatar" aria-hidden="true">
+            <ShiftAvatar
+              personaKey={message.persona || (isAssistant ? "assistant" : "default")}
+              isAssistant={isAssistant}
+              fallbackEmoji={avatar}
+              size="sm"
+            />
+          </div>
           <span className="assistant-name">{name}</span>
           <span className={`reply-kind ${message.council ? "council-badge" : ""}`}>
             {message.isTyping ? "Writing" : message.council ? "Council" : isAssistant ? "Assistant" : "Shift"}
@@ -362,14 +370,14 @@ export default function ChatMessages({
 
           return (
             <Fragment key={message.id || `${message.role}-${index}`}>
-              {/* Cosmic Council Divider */}
+              {/* Council Divider */}
               {message.council && !messages[index - 1]?.council && (
                 <div className="council-divider-wrap" role="separator" aria-label="Council of Perspectives">
                   <div className="council-divider-line" />
                   <div className="council-divider">
-                    <span className="council-sparkle">✦</span>
-                    <span className="council-title">The High Council</span>
-                    <span className="council-badge">3 Perspectives</span>
+                    <IconCouncil size={14} />
+                    <span className="council-title">Council</span>
+                    <span className="council-badge">3 perspectives</span>
                   </div>
                   <div className="council-divider-line" />
                 </div>

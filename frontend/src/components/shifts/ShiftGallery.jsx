@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { SHIFT_DETAILS } from "../../data/shifts";
+import { ShiftAvatar } from "../common/BrandMarks";
 
 export default function ShiftGallery({ shifts, selectedShift, avatars, onSelect, onClose }) {
   const [filter, setFilter] = useState("All");
@@ -36,7 +37,9 @@ export default function ShiftGallery({ shifts, selectedShift, avatars, onSelect,
                 className={`shift-card persona-${shift.key} ${isSelected ? "selected" : ""}`}
                 onClick={() => { onSelect(shift.key); onClose(); }}
               >
-                <span className="shift-card-icon">{avatars[shift.key] || details.icon}</span>
+                <span className="shift-card-icon">
+                  <ShiftAvatar personaKey={shift.key} fallbackEmoji={avatars[shift.key] || details.icon} size="md" />
+                </span>
                 <span className="shift-card-copy">
                   <strong>{shift.label}</strong>
                   <small>{details.vibe}</small>

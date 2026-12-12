@@ -2,84 +2,84 @@ import { useMemo } from "react";
 import {
   welcomeMessages,
   personaAvatars,
-  fallbackPersonaList,
   PERSONA_BLURBS,
   SUGGESTION_CHIPS,
 } from "../../data/shifts";
+import { ShiftAvatar } from "../common/BrandMarks";
 
-// Curated Bento prompts for rich persona immersion
-const CURATED_BENTO_DATA = {
+// Concise, warm suggestion items: title + one short line (no icons/arrows)
+const CURATED_SUGGESTIONS = {
   assistant: [
-    { icon: "⚡", category: "Code & Logic", title: "Debug or Refactor", prompt: "Help me debug and optimize this snippet of code." },
-    { icon: "💡", category: "Understanding", title: "Explain Intuitively", prompt: "Explain a difficult concept simply with a relatable analogy." },
-    { icon: "✍️", category: "Writing", title: "Refine & Polish", prompt: "Help me write a clear, concise, and persuasive message." },
-    { icon: "🎯", category: "Strategy", title: "Structured Plan", prompt: "Turn my raw idea into a practical, phased execution roadmap." },
+    { title: "Debug or refactor", summary: "Trace an error or simplify a messy function.", prompt: "Help me debug and optimize this snippet of code." },
+    { title: "Explain intuitively", summary: "Break down a complex idea with clear analogies.", prompt: "Explain a difficult concept simply with a relatable analogy." },
+    { title: "Refine a draft", summary: "Make an email or message concise and clear.", prompt: "Help me write a clear, concise, and persuasive message." },
+    { title: "Structure a plan", summary: "Turn a rough idea into concrete next steps.", prompt: "Turn my raw idea into a practical, phased execution roadmap." },
   ],
   maya: [
-    { icon: "🤍", category: "Clarity", title: "Untangle Thoughts", prompt: "I'm feeling mentally overwhelmed today. Help me sort through what I'm feeling." },
-    { icon: "🫧", category: "Venting", title: "Safe Space", prompt: "I just need to vent about something stressing me out without judgment." },
-    { icon: "🧠", category: "Overthinking", title: "Calm the Loop", prompt: "I keep overthinking a situation. Help me ground myself step by step." },
-    { icon: "🌙", category: "Reset", title: "Evening Check-in", prompt: "Help me reflect on my day and let go of what I can't control." },
+    { title: "Untangle thoughts", summary: "Sort through what feels heavy right now.", prompt: "I'm feeling mentally overwhelmed today. Help me sort through what I'm feeling." },
+    { title: "Just vent", summary: "A quiet space to talk without judgment.", prompt: "I just need to vent about something stressing me out without judgment." },
+    { title: "Calm the loop", summary: "Step out of overthinking, one breath at a time.", prompt: "I keep overthinking a situation. Help me ground myself step by step." },
+    { title: "Evening check-in", summary: "Reflect on the day and let go of noise.", prompt: "Help me reflect on my day and let go of what I can't control." },
   ],
   zenith: [
-    { icon: "📘", category: "Feynman", title: "Explain Simply", prompt: "Teach me a tough topic from scratch using simple analogies." },
-    { icon: "📝", category: "Quizzer", title: "Test My Knowledge", prompt: "Quiz me with 5 progressive questions on a topic of my choice." },
-    { icon: "🗂️", category: "Revision", title: "Exam Notes", prompt: "Help me turn this syllabus or topic into crisp revision notes." },
-    { icon: "🔍", category: "Doubts", title: "Solve Step by Step", prompt: "Walk me through this problem step by step so I understand the logic." },
+    { title: "Explain simply", summary: "Learn a tough topic from first principles.", prompt: "Teach me a tough topic from scratch using simple analogies." },
+    { title: "Quiz me", summary: "Test recall with five progressive questions.", prompt: "Quiz me with 5 progressive questions on a topic of my choice." },
+    { title: "Revision notes", summary: "Distill long chapters into crisp summaries.", prompt: "Help me turn this syllabus or topic into crisp revision notes." },
+    { title: "Solve step by step", summary: "Walk through a problem without skipping logic.", prompt: "Walk me through this problem step by step so I understand the logic." },
   ],
   aria: [
-    { icon: "🗣️", category: "Speaking", title: "Practice English", prompt: "Let's have a natural English conversation and gently correct my mistakes." },
-    { icon: "✉️", category: "Emails", title: "Polish My Draft", prompt: "Rewrite this message/email to sound confident, polite, and natural." },
-    { icon: "✨", category: "Fluency", title: "Hinglish to English", prompt: "Help me express this Hinglish thought in fluent, everyday English." },
-    { icon: "📖", category: "Grammar", title: "Fix & Explain", prompt: "Check my grammar and show me a cleaner way to phrase this." },
+    { title: "Practice speaking", summary: "Natural English conversation with gentle feedback.", prompt: "Let's have a natural English conversation and gently correct my mistakes." },
+    { title: "Polish an email", summary: "Rewrite a draft to sound confident and clear.", prompt: "Rewrite this message/email to sound confident, polite, and natural." },
+    { title: "Hinglish to English", summary: "Express everyday Hinglish thoughts fluently.", prompt: "Help me express this Hinglish thought in fluent, everyday English." },
+    { title: "Grammar check", summary: "Fix phrasing and see why it reads better.", prompt: "Check my grammar and show me a cleaner way to phrase this." },
   ],
   vikram: [
-    { icon: "💼", category: "Interview", title: "Mock Interview", prompt: "Take a realistic mock interview with me for my target role." },
-    { icon: "📄", category: "Resume", title: "Sharpen Bullets", prompt: "Review my resume points and rewrite them with stronger impact." },
-    { icon: "🧭", category: "Roadmap", title: "Career Switch", prompt: "Help me build a practical 90-day roadmap for my next career move." },
-    { icon: "🤝", category: "Offer", title: "Salary & Pitch", prompt: "Help me prepare a confident response for salary negotiation." },
+    { title: "Mock interview", summary: "Practice real questions for your target role.", prompt: "Take a realistic mock interview with me for my target role." },
+    { title: "Sharpen resume", summary: "Rewrite bullet points with measurable impact.", prompt: "Review my resume points and rewrite them with stronger impact." },
+    { title: "Career roadmap", summary: "Map a practical 90-day transition plan.", prompt: "Help me build a practical 90-day roadmap for my next career move." },
+    { title: "Offer negotiation", summary: "Prepare a calm, confident compensation pitch.", prompt: "Help me prepare a confident response for salary negotiation." },
   ],
   neo: [
-    { icon: "🛠️", category: "Fast Debug", title: "Hunt Down a Bug", prompt: "I'm hitting a weird bug or error. Let's trace it and fix it." },
-    { icon: "🏗️", category: "Architecture", title: "System Design", prompt: "Let's architect a clean, scalable folder structure and flow for my app." },
-    { icon: "⚡", category: "Optimization", title: "Speed & Performance", prompt: "What are practical ways to speed up my code and queries?" },
-    { icon: "✨", category: "Tech Stack", title: "Pick Right Tools", prompt: "Help me compare tech stacks for building my new project." },
+    { title: "Hunt down a bug", summary: "Isolate the root cause and fix it cleanly.", prompt: "I'm hitting a weird bug or error. Let's trace it and fix it." },
+    { title: "System architecture", summary: "Design clean modules and data flow.", prompt: "Let's architect a clean, scalable folder structure and flow for my app." },
+    { title: "Speed & performance", summary: "Spot bottlenecks in queries or rendering.", prompt: "What are practical ways to speed up my code and queries?" },
+    { title: "Choose a stack", summary: "Compare tools with honest trade-offs.", prompt: "Help me compare tech stacks for building my new project." },
   ],
   pulse: [
-    { icon: "⚡", category: "Clarity", title: "Reality Check", prompt: "Give me an honest reality check on this plan and point out weak spots." },
-    { icon: "🎯", category: "Focus", title: "Beat Procrastination", prompt: "I keep delaying an important task. Help me break it into a 15-minute start." },
-    { icon: "📋", category: "Priorities", title: "Cut the Noise", prompt: "Here is everything on my plate—help me pick what actually matters today." },
-    { icon: "⚖️", category: "Decisions", title: "Tough Choice", prompt: "Strip the excuses from this decision and lay out the real trade-offs." },
+    { title: "Reality check", summary: "Spot blind spots and weak assumptions early.", prompt: "Give me an honest reality check on this plan and point out weak spots." },
+    { title: "Beat procrastination", summary: "Shrink a daunting task into 15 minutes.", prompt: "I keep delaying an important task. Help me break it into a 15-minute start." },
+    { title: "Cut the noise", summary: "Pick the few things that matter today.", prompt: "Here is everything on my plate—help me pick what actually matters today." },
+    { title: "Tough decision", summary: "Lay out real trade-offs without excuses.", prompt: "Strip the excuses from this decision and lay out the real trade-offs." },
   ],
   nyra: [
-    { icon: "🪝", category: "Hooks", title: "Scroll-Stoppers", prompt: "Write 3 fresh, non-generic hooks for my topic or video." },
-    { icon: "🎬", category: "Scripts", title: "Draft & Polish", prompt: "Help me turn this rough idea into a tight, engaging script." },
-    { icon: "💡", category: "Naming", title: "Brand & Concepts", prompt: "Brainstorm 3 distinct creative directions or names for my project." },
-    { icon: "✍️", category: "Rewrite", title: "Add Voice", prompt: "Make this flat draft sound sharper, clearer, and more memorable." },
+    { title: "Fresh hooks", summary: "Three distinct openings without clichés.", prompt: "Write 3 fresh, non-generic hooks for my topic or video." },
+    { title: "Draft & tighten", summary: "Shape rough notes into a crisp script.", prompt: "Help me turn this rough idea into a tight, engaging script." },
+    { title: "Name & concept", summary: "Explore three clear creative directions.", prompt: "Brainstorm 3 distinct creative directions or names for my project." },
+    { title: "Add voice", summary: "Turn flat prose into something memorable.", prompt: "Make this flat draft sound sharper, clearer, and more memorable." },
   ],
   kaya: [
-    { icon: "💪", category: "Workouts", title: "Home or Gym Split", prompt: "Build a realistic weekly workout plan based on my schedule." },
-    { icon: "🥗", category: "Nutrition", title: "Everyday Meal Plan", prompt: "Create a budget-friendly Indian high-protein meal plan I can stick to." },
-    { icon: "📸", category: "Meal Check", title: "Balance My Plate", prompt: "Help me evaluate my usual meals and suggest simple upgrades." },
-    { icon: "🔁", category: "Habits", title: "Stay Consistent", prompt: "Help me design a sustainable fitness & sleep routine without burnout." },
+    { title: "Weekly split", summary: "A workout routine that fits your schedule.", prompt: "Build a realistic weekly workout plan based on my schedule." },
+    { title: "Everyday meals", summary: "Budget-friendly Indian high-protein ideas.", prompt: "Create a budget-friendly Indian high-protein meal plan I can stick to." },
+    { title: "Balance a plate", summary: "Simple upgrades to your usual meals.", prompt: "Help me evaluate my usual meals and suggest simple upgrades." },
+    { title: "Steady habits", summary: "Stay consistent with sleep and movement.", prompt: "Help me design a sustainable fitness & sleep routine without burnout." },
   ],
   artha: [
-    { icon: "💰", category: "Budgeting", title: "Monthly Plan", prompt: "Help me split my monthly income across needs, wants, and savings." },
-    { icon: "📈", category: "Literacy", title: "SIP & Compounding", prompt: "Explain SIPs, index funds, and compounding simply with numbers." },
-    { icon: "🛡️", category: "Safety Net", title: "Emergency Fund", prompt: "Calculate how much emergency fund I need and how to build it." },
-    { icon: "🧮", category: "Debt", title: "EMI & Payoff", prompt: "Help me compare debt payoff strategies step by step." },
+    { title: "Monthly budget", summary: "Split income across needs, wants, and savings.", prompt: "Help me split my monthly income across needs, wants, and savings." },
+    { title: "SIP & compounding", summary: "Understand long-term returns with real numbers.", prompt: "Explain SIPs, index funds, and compounding simply with numbers." },
+    { title: "Emergency fund", summary: "Size your safety net and plan the build.", prompt: "Calculate how much emergency fund I need and how to build it." },
+    { title: "EMI & payoff", summary: "Compare debt payoff paths step by step.", prompt: "Help me compare debt payoff strategies step by step." },
   ],
   diya: [
-    { icon: "☕", category: "Vibe Check", title: "Kya Scene Hai?", prompt: "Hii Diya! Aaj ka scene kya hai—ek quick vibe check chahiye." },
-    { icon: "💬", category: "Texts", title: "Reply Advice", prompt: "Sun, yeh message aaya hai—bata kya reply karu?" },
-    { icon: "🎁", category: "Life", title: "Everyday Dilemma", prompt: "I need honest, practical Hinglish bestie advice on a tricky situation." },
-    { icon: "✨", category: "Mood Boost", title: "Hype Me Up", prompt: "Need an instant mood lifter and a realistic pep talk right now!" },
+    { title: "Kya scene hai?", summary: "Quick vibe check aur seedhi baat.", prompt: "Hii Diya! Aaj ka scene kya hai—ek quick vibe check chahiye." },
+    { title: "Reply advice", summary: "Text aaya hai—soch samajh ke reply likho.", prompt: "Sun, yeh message aaya hai—bata kya reply karu?" },
+    { title: "Everyday dilemma", summary: "Honest Hinglish bestie perspective.", prompt: "I need honest, practical Hinglish bestie advice on a tricky situation." },
+    { title: "Reset the mood", summary: "A grounded pep talk without fake hype.", prompt: "Need an instant mood lifter and a realistic pep talk right now!" },
   ],
   default: [
-    { icon: "✦", category: "Directory", title: "Meet The Shifts", prompt: "Introduce me to all the Shifts and what each one helps with." },
-    { icon: "🧭", category: "Match", title: "Find My Match", prompt: "Ask me two quick questions to match me with the right Shift right now." },
-    { icon: "⚡", category: "Quick Help", title: "General Question", prompt: "Help me think through a task I'm working on today." },
-    { icon: "✨", category: "Explore", title: "Recommend One", prompt: "I want to be more productive and less stressed—which Shift should I talk to?" },
+    { title: "Meet the Shifts", summary: "See what each companion is built for.", prompt: "Introduce me to all the Shifts and what each one helps with." },
+    { title: "Find my match", summary: "Two quick questions to pick the right Shift.", prompt: "Ask me two quick questions to match me with the right Shift right now." },
+    { title: "Think something through", summary: "Talk out a decision, task, or half-formed idea.", prompt: "Help me think through a task I'm working on today." },
+    { title: "Feel less scattered", summary: "Get pointed to calm focus or clarity.", prompt: "I want to be more productive and less stressed—which Shift should I talk to?" },
   ],
 };
 
@@ -102,39 +102,84 @@ function getTimeGreeting() {
   if (hour >= 5 && hour < 12) return "Good morning";
   if (hour >= 12 && hour < 17) return "Good afternoon";
   if (hour >= 17 && hour < 22) return "Good evening";
-  return "Late night thoughts";
+  return "Late evening";
 }
 
-function getHeroHeadline(isAssistant, personaKey) {
+function renderHeadline(isAssistant, personaKey) {
   if (isAssistant) {
-    return {
-      main: "What shall we",
-      accent: "build or solve today?",
-    };
+    return (
+      <>
+        What shall we <span className="hero-accent-underline">build</span> today<span className="hero-accent-dot">.</span>
+      </>
+    );
   }
   switch (personaKey) {
     case "maya":
-      return { main: "Take a breath.", accent: "What’s on your mind?" };
+      return (
+        <>
+          Take a breath. What’s on your <span className="hero-accent-underline">mind</span>?
+        </>
+      );
     case "zenith":
-      return { main: "Learn deeply,", accent: "one step at a time." };
+      return (
+        <>
+          Learn deeply, one <span className="hero-accent-underline">step</span> at a time.
+        </>
+      );
     case "aria":
-      return { main: "Speak with clarity.", accent: "Write with confidence." };
+      return (
+        <>
+          Speak with clarity, write with <span className="hero-accent-underline">ease</span>.
+        </>
+      );
     case "vikram":
-      return { main: "Sharpen your edge.", accent: "Own your next move." };
+      return (
+        <>
+          Sharpen your edge for the <span className="hero-accent-underline">next move</span>.
+        </>
+      );
     case "neo":
-      return { main: "Ready to build", accent: "something solid?" };
+      return (
+        <>
+          Ready to build something <span className="hero-accent-underline">solid</span>?
+        </>
+      );
     case "pulse":
-      return { main: "Cut the noise.", accent: "Pick what matters." };
+      return (
+        <>
+          Cut the noise. Pick what <span className="hero-accent-underline">matters</span>.
+        </>
+      );
     case "nyra":
-      return { main: "Turn rough sparks", accent: "into sharp ideas." };
+      return (
+        <>
+          Turn rough sparks into <span className="hero-accent-underline">sharp</span> ideas.
+        </>
+      );
     case "kaya":
-      return { main: "Stronger habits,", accent: "realistic routines." };
+      return (
+        <>
+          Steady habits, realistic <span className="hero-accent-underline">routines</span>.
+        </>
+      );
     case "artha":
-      return { main: "Clear numbers.", accent: "Smarter money choices." };
+      return (
+        <>
+          Clear numbers, calmer <span className="hero-accent-underline">choices</span>.
+        </>
+      );
     case "diya":
-      return { main: "Hii bestie,", accent: "kya scene hai aaj?" };
+      return (
+        <>
+          Batao, aaj kya <span className="hero-accent-underline">scene</span> hai?
+        </>
+      );
     default:
-      return { main: "The right companion", accent: "for every moment." };
+      return (
+        <>
+          Aaj kaisa <span className="hero-accent-underline">mood</span> hai<span className="hero-accent-dot">?</span>
+        </>
+      );
   }
 }
 
@@ -144,7 +189,6 @@ export default function EmptyHeroState({
   selectedPersona,
   currentAvatar,
   currentPersonaName,
-  personaList,
   onExplore,
   chooseShift,
   onOpenMayaTools,
@@ -153,139 +197,130 @@ export default function EmptyHeroState({
   sendMessage,
 }) {
   const greeting = useMemo(() => getTimeGreeting(), []);
-  const headline = useMemo(
-    () => getHeroHeadline(isAssistant, selectedPersona, currentPersonaName),
-    [isAssistant, selectedPersona, currentPersonaName]
-  );
+  const shortName = currentPersonaName ? currentPersonaName.split(" ")[0] : "Aisha";
 
-  const bentoCards = useMemo(() => {
-    if (isAssistant) return CURATED_BENTO_DATA.assistant;
-    if (CURATED_BENTO_DATA[selectedPersona]) return CURATED_BENTO_DATA[selectedPersona];
+  const cards = useMemo(() => {
+    if (isAssistant) return CURATED_SUGGESTIONS.assistant;
+    if (CURATED_SUGGESTIONS[selectedPersona]) return CURATED_SUGGESTIONS[selectedPersona];
 
-    // Fallback using existing SUGGESTION_CHIPS or default
     const suggestions = SUGGESTION_CHIPS[selectedPersona] || SUGGESTION_CHIPS.default || [];
-    const icons = ["⚡", "💡", "🎯", "✨"];
-    const categories = ["EXPLORE", "PERSPECTIVE", "INSIGHT", "ACTION"];
-    return suggestions.slice(0, 4).map((text, idx) => ({
-      icon: icons[idx % icons.length],
-      category: categories[idx % categories.length],
+    return suggestions.slice(0, 4).map((text) => ({
       title: text,
+      summary: "Start a conversation with this prompt.",
       prompt: text,
     }));
   }, [isAssistant, selectedPersona]);
 
   const personaSubtitle = isAssistant
-    ? "A focused cognitive canvas. Ask questions, work through code, or brainstorm ideas."
+    ? "A quiet workspace for questions, code, and clear thinking."
     : welcomeMessages[selectedPersona]?.en || welcomeMessages.default.en;
 
-  const blurb = isAssistant
-    ? "Cognitive Assistant"
-    : PERSONA_BLURBS[selectedPersona] || "Shifts Companion";
+  const roleLabel = isAssistant
+    ? "Assistant"
+    : (PERSONA_BLURBS[selectedPersona]?.split("•")[0]?.trim() || shortName);
 
   return (
     <div className="hero-state empty-state">
-      {/* 1. Pulsing Persona Aura Core */}
-      <div className="hero-aura-wrapper">
-        <div className="hero-aura-glow" aria-hidden="true" />
-        <div className="hero-aura-ring" aria-hidden="true" />
-        <div className="hero-avatar-box">
-          <span className="hero-avatar-emoji">{currentAvatar}</span>
-        </div>
-        <div className="hero-status-beacon" title="Active Shift" />
+      {/* Custom Monogram / Shift Mark */}
+      <div className="hero-mark" aria-hidden="true">
+        <ShiftAvatar
+          personaKey={selectedPersona}
+          isAssistant={isAssistant}
+          fallbackEmoji={currentAvatar}
+          size="lg"
+        />
       </div>
 
-      {/* 2. Glassmorphic Eyebrow Capsule */}
-      <div className="hero-eyebrow-capsule">
-        <span className="hero-sparkle">✦</span>
-        <span className="hero-eyebrow-text">{greeting} · {blurb}</span>
-      </div>
+      {/* Quiet Eyebrow */}
+      <p className="hero-eyebrow">
+        <span>{greeting}</span>
+        <span className="hero-eyebrow-sep" aria-hidden="true">·</span>
+        <span>{isAssistant ? "Assistant" : `${shortName}, ${roleLabel}`}</span>
+      </p>
 
-      {/* 3. Hero Dynamic Title with Shimmer Accent */}
+      {/* Warm Editorial Display Heading */}
       <h1 className="hero-title empty-title">
-        {headline.main}{" "}
-        <span className="hero-gradient-text">{headline.accent}</span>
+        {renderHeadline(isAssistant, selectedPersona)}
       </h1>
 
-      {/* 4. Persona Quote / Subtitle */}
+      {/* Calm Subtitle */}
       <p className="hero-subtitle empty-subtitle">
         {personaSubtitle}
       </p>
 
-      {/* 5. Modern Bento Action Grid */}
-      <div className="bento-grid suggestion-chips">
-        {bentoCards.map((card, idx) => (
+      {/* Lightweight 2x2 Outlined Suggestion Grid */}
+      <div className="bento-grid suggestion-chips" role="group" aria-label="Suggested prompts">
+        {cards.map((card, idx) => (
           <button
             key={idx}
+            type="button"
             className="bento-card suggestion-chip"
             onClick={() => sendMessage(card.prompt)}
           >
-            <div className="bento-card-top">
-              <div className="bento-icon-pill">{card.icon}</div>
-              <span className="bento-category">{card.category}</span>
-              <span className="bento-arrow" aria-hidden="true">↗</span>
-            </div>
             <strong className="bento-title">{card.title}</strong>
-            <p className="bento-prompt-preview">{card.prompt}</p>
+            <span className="bento-prompt-preview">{card.summary}</span>
           </button>
         ))}
       </div>
 
-      {/* 6. Maya Quick Wellness Bar OR Quick Shift Switcher Strip */}
+      {/* Maya Calm Toolkit */}
       {selectedPersona === "maya" && onOpenMayaTools && (
         <div className="hero-quick-shifts">
           <div className="quick-shifts-header">
-            <span className="quick-shifts-label">Calm Toolkit · Private in your browser</span>
+            <span className="quick-shifts-label">Calm toolkit · Private in browser</span>
           </div>
           <div className="quick-shifts-row">
             <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("breathe")}>
-              <span>🫁</span><span>Box Breathing &amp; 5-4-3-2-1</span>
+              <span>Box Breathing &amp; 5-4-3-2-1</span>
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("cbt")}>
-              <span>🧠</span><span>CBT Thought Check</span>
+              <span>CBT Thought Check</span>
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("mood")}>
-              <span>📊</span><span>Mood Tracker</span>
+              <span>Mood Tracker</span>
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("modules")}>
-              <span>🌿</span><span>Sleep &amp; Anxiety</span>
+              <span>Sleep &amp; Anxiety</span>
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenMayaTools("journal")}>
-              <span>✨</span><span>Gratitude</span>
+              <span>Gratitude</span>
             </button>
           </div>
         </div>
       )}
 
+      {/* Aria English Toolkit */}
       {selectedPersona === "aria" && onOpenAriaTools && (
         <div className="hero-quick-shifts">
           <div className="quick-shifts-header">
             <span className="quick-shifts-label">
-              Aria English Toolkit · {ariaState?.level ? `Level ${ariaState.level}` : "A1–C1 Adaptive"}
+              Aria toolkit · {ariaState?.level ? `Level ${ariaState.level}` : "A1–C1 adaptive"}
             </span>
           </div>
           <div className="quick-shifts-row">
             <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("level")}>
-              <span>🎯</span><span>{ariaState?.level ? `Level: ${ariaState.level}` : "Take Level Test (A1–C1)"}</span>
+              <span>{ariaState?.level ? `Level: ${ariaState.level}` : "Level Test (A1–C1)"}</span>
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("word")}>
-              <span>✨</span><span>Daily Word Challenge</span>
+              <span>Daily Word</span>
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("bridge")}>
-              <span>🌉</span><span>Hinglish Bridge</span>
+              <span>Hinglish Bridge</span>
             </button>
             <button type="button" className="quick-shift-pill" onClick={() => onOpenAriaTools("talk")}>
-              <span>💬</span><span>Free Conversation</span>
+              <span>Free Conversation</span>
             </button>
           </div>
         </div>
       )}
 
+      {/* Quiet Shift Switcher */}
       {!isAssistant && !isAnonymousMaya && (
         <div className="hero-quick-shifts">
           <div className="quick-shifts-header">
-            <span className="quick-shifts-label">Switch to another Shift</span>
-            <button className="meet-shifts-link" onClick={onExplore}>
-              Meet all Shifts (11) <span>→</span>
+            <span className="quick-shifts-label">Switch Shift</span>
+            <button type="button" className="meet-shifts-link" onClick={onExplore}>
+              Browse all ({FEATURED_SHIFTS.length})
             </button>
           </div>
           <div className="quick-shifts-row">
@@ -294,11 +329,18 @@ export default function EmptyHeroState({
               return (
                 <button
                   key={shift.key}
+                  type="button"
                   className={`quick-shift-pill ${isCurrent ? "active" : ""}`}
                   onClick={() => chooseShift && chooseShift(shift.key)}
-                  title={`${shift.name} (${shift.role})`}
+                  aria-pressed={isCurrent}
+                  title={`${shift.name} — ${shift.role}`}
                 >
-                  <span className="quick-shift-avatar">{personaAvatars[shift.key] || "✦"}</span>
+                  {isCurrent && <span className="quick-shift-dot" aria-hidden="true" />}
+                  {!isCurrent && shift.key !== "default" && (
+                    <span className="quick-shift-avatar" aria-hidden="true">
+                      {personaAvatars[shift.key]}
+                    </span>
+                  )}
                   <span className="quick-shift-name">{shift.name}</span>
                 </button>
               );

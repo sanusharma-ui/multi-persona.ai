@@ -1,4 +1,5 @@
 import { PERSONA_BLURBS, fallbackPersonaList, personaAvatars } from "../../data/shifts";
+import { ShiftAvatar } from "../common/BrandMarks";
 
 export default function PersonaSwitchFlash({ flash, personaList }) {
   if (!flash?.key) return null;
@@ -18,7 +19,7 @@ export default function PersonaSwitchFlash({ flash, personaList }) {
       aria-label={`Switched to ${displayName}`}
     >
       <div className="switch-flash-orb" aria-hidden="true">
-        <span>{avatar}</span>
+        <ShiftAvatar personaKey={key} fallbackEmoji={avatar} size="md" />
       </div>
       <div className="switch-flash-copy">
         <span className="switch-flash-eyebrow">SHIFTED TO</span>
