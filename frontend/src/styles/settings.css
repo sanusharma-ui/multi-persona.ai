@@ -199,3 +199,6 @@
   border-radius: 50%;
   background: #10b981;
 }
+.memory-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.local-llm-dialog:has(#memory-title) label { display: grid; gap: 6px; margin: 12px 0; }
+.local-llm-dialog:has(#memory-title) input, .local-llm-dialog:has(#memory-title) textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; }

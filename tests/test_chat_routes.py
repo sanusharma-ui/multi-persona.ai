@@ -21,6 +21,7 @@ def api(monkeypatch, tmp_path):
     handler.ensure_persona_memory = Mock()
     handler.load_persona_memory = Mock(return_value={"user": {}, "conversations": []})
     handler.save_persona_memory = Mock()
+    handler.delete_persona_memory = Mock()
     monkeypatch.setitem(sys.modules, "backend.groq_handler", handler)
     monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
     spec = importlib.util.spec_from_file_location("isolated_chat_routes", Path(__file__).parents[1] / "backend" / "main.py")
@@ -108,6 +109,36 @@ def test_memory_uses_verified_identity(api):
     response = client.post("/memory/update", json={"name": "Bob"}, headers={"Authorization": "Bearer bob", "x-user-id": "alice"})
     assert response.status_code == 200
     assert handler.save_persona_memory.call_args.kwargs["user_id"] == "bob"
+
+
+def test_scoped_persona_memory_controls(api, monkeypatch):
+    client, handler, module = api
+    monkeypatch.setattr(module.characters, "resolve", lambda mode: mode)
+    from backend.emotion import emotion_state
+    delete_emotion = Mock()
+    monkeypatch.setattr(emotion_state, "delete_emotion_state", delete_emotion)
+    headers = {"Authorization": "Bearer bob", "x-conversation-id": "conversation-a"}
+    scope = module.get_chat_user_id(types.SimpleNamespace(state=types.SimpleNamespace(user_id="bob"), headers={"x-conversation-id": "conversation-a"}))
+    handler.load_persona_memory.return_value = {"user": {"name": "Old", "interests": [], "notes": {}}, "conversations": [{"text": "private"}]}
+    response = client.get("/memory/persona/neo", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["remembered_turns"] == 1
+    assert "private" not in response.text
+    assert handler.load_persona_memory.call_args.kwargs["user_id"] == scope
+    response = client.put("/memory/persona/neo", headers=headers, json={"name": "New", "interests": ["coding"], "notes": {"goal": "learn"}})
+    assert response.status_code == 200
+    assert handler.save_persona_memory.call_args.args[1]["conversations"] == [{"text": "private"}]
+    assert handler.save_persona_memory.call_args.args[1]["user"]["name"] == "New"
+    response = client.delete("/memory/persona/neo", headers=headers)
+    assert response.status_code == 200
+    handler.delete_persona_memory.assert_called_once_with("neo", user_id=scope)
+    delete_emotion.assert_called_once_with("neo", scope)
+
+
+def test_rate_limit_key_uses_verified_account_not_forwarded_header(api):
+    client, _, module = api
+    request = types.SimpleNamespace(state=types.SimpleNamespace(user_id="alice"), headers={"x-forwarded-for": "fake-client"}, client=types.SimpleNamespace(host="127.0.0.1"))
+    assert module.get_user_ip(request) == "account:alice"
 
 
 def test_cors_preflight_and_auth_failure(api):

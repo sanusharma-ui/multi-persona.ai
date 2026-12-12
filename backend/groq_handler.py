@@ -5,6 +5,8 @@ import io
 import logging
 import hashlib
 import time
+import threading
+from collections import deque
 from typing import List, Dict, Any, Optional, Tuple, Iterator
 
 from dotenv import load_dotenv
@@ -98,6 +100,7 @@ logger.info("Emotion engine initialized.")
 # --------------------
 r: Optional[redis.Redis] = None
 REDIS_AVAILABLE = False
+REQUIRE_SHARED_REDIS = os.getenv("SHIFTS_REQUIRE_REDIS", "").lower() in {"1", "true", "yes"}
 
 try:
     redis_url = os.getenv("REDIS_URL")
@@ -118,6 +121,8 @@ try:
     REDIS_AVAILABLE = True
     logger.info("Redis connection established successfully.")
 except Exception as redis_error:
+    if REQUIRE_SHARED_REDIS:
+        raise RuntimeError("Shared Redis is required for persona memory and rate limiting.") from redis_error
     logger.warning(
         "Redis connection failed: %s. Falling back to file memory, no Redis cache.",
         redis_error,
@@ -189,6 +194,8 @@ def ensure_persona_memory(persona_key: str, user_id: str = "anonymous") -> None:
                 r.set(key, json.dumps(initial_data, ensure_ascii=False))
             return
         except Exception as e:
+            if REQUIRE_SHARED_REDIS:
+                raise RuntimeError("Shared persona memory is unavailable.") from e
             logger.warning("Redis ensure memory failed: %s. Falling back to file.", e)
 
     path = get_memory_path(persona_key, user_id)
@@ -207,6 +214,8 @@ def load_persona_memory(persona_key: str, user_id: str = "anonymous") -> Dict[st
             if raw:
                 return json.loads(raw)
         except Exception as e:
+            if REQUIRE_SHARED_REDIS:
+                raise RuntimeError("Shared persona memory is unavailable.") from e
             logger.warning("Redis load memory failed: %s. Falling back to file.", e)
 
     path = get_memory_path(persona_key, user_id)
@@ -233,11 +242,22 @@ def save_persona_memory(persona_key: str, data: Dict[str, Any], user_id: str = "
             r.set(key, json.dumps(data, ensure_ascii=False))
             return
         except Exception as e:
+            if REQUIRE_SHARED_REDIS:
+                raise RuntimeError("Shared persona memory is unavailable.") from e
             logger.warning("Redis save memory failed: %s. Falling back to file.", e)
 
     path = get_memory_path(persona_key, user_id)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+def delete_persona_memory(persona_key: str, user_id: str = "anonymous") -> None:
+    """Remove one scoped persona memory, including both possible stores."""
+    if REDIS_AVAILABLE and r:
+        r.delete(_redis_mem_key(persona_key, user_id))
+    path = get_memory_path(persona_key, user_id)
+    if os.path.exists(path):
+        os.remove(path)
 
 
 # --------------------
@@ -502,9 +522,32 @@ def set_cached_response(cache_key: str, response: str, ttl: int = 600) -> None:
 # --------------------
 # Rate limiting
 # --------------------
+_local_rate_lock = threading.Lock()
+_local_rate_calls: Dict[str, deque] = {}
+
+
+def _local_rate_limited(key: str, limit: int, period: int) -> bool:
+    now = time.monotonic()
+    with _local_rate_lock:
+        # Bound memory even if clients continuously rotate their identifiers.
+        if len(_local_rate_calls) > 10000:
+            for old_key in list(_local_rate_calls):
+                if not _local_rate_calls[old_key] or _local_rate_calls[old_key][-1] <= now - period:
+                    del _local_rate_calls[old_key]
+            if len(_local_rate_calls) > 10000:
+                return True
+        calls = _local_rate_calls.setdefault(key, deque())
+        while calls and calls[0] <= now - period:
+            calls.popleft()
+        if len(calls) >= limit:
+            return True
+        calls.append(now)
+        return False
+
+
 def is_user_rate_limited(user_ip: str, limit: int = 20, period: int = 60) -> bool:
     if not REDIS_AVAILABLE or not r:
-        return False
+        return _local_rate_limited(user_ip, limit, period)
 
     key = f"ratelimit:{user_ip}"
 
@@ -518,7 +561,7 @@ def is_user_rate_limited(user_ip: str, limit: int = 20, period: int = 60) -> boo
 
     except Exception as e:
         logger.warning("Rate limit check failed: %s", e)
-        return False
+        return True if REQUIRE_SHARED_REDIS else _local_rate_limited(user_ip, limit, period)
 
 
 # --------------------

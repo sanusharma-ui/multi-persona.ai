@@ -41,6 +41,7 @@ export default function AppSidebar({
   setThemeMode,
   setIsDarkMode,
   setIsSettingsOpen,
+  onOpenMemory,
   localLlmEnabled,
   user,
   onBeforeSignOut,
@@ -271,6 +272,9 @@ export default function AppSidebar({
             <span>Local LLM Settings</span>
             {localLlmEnabled && <span className="sidebar-status-dot" aria-label="Active" />}
           </button>
+          {!isAnonymousMaya && !isAssistant && <button type="button" className="sidebar-nav-btn" onClick={() => runAndMaybeClose(onOpenMemory)} aria-haspopup="dialog">
+            <IconSettings size={15} /><span>Companion memory</span>
+          </button>}
 
           <a
             href="mailto:sanusharma000aaa@gmail.com?subject=Shifts%20AI%20Feedback"

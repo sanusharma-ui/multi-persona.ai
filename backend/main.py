@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Dict
 from pathlib import Path
 import uuid
@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from backend.groq_handler import (
     generate_response,
     load_persona_memory,
-    save_persona_memory
+    save_persona_memory,
+    delete_persona_memory,
 )
 from backend.auth import authenticate
 from backend.assistant import router as assistant_router
@@ -53,6 +54,7 @@ async def require_account(request: Request, call_next):
     if request.url.path not in {
         "/",
         "/health",
+        "/health/ready",
         "/modes/list",
         "/maya/anonymous/chat",
         "/maya/anonymous/chat/stream",
@@ -121,9 +123,9 @@ def get_chat_user_id(req: Request) -> str:
 def get_user_ip(req: Request) -> str:
     if not req:
         return "anonymous"
-    xff = req.headers.get("x-forwarded-for")
-    if xff:
-        return xff.split(",")[0].strip()
+    verified_user = getattr(req.state, "user_id", None)
+    if verified_user:
+        return "account:" + verified_user
     if req.client:
         return req.client.host
     return "anonymous"
@@ -141,6 +143,12 @@ class UpdateUserMeta(BaseModel):
     name: Optional[str] = None
     interests: Optional[List[str]] = None
     notes: Optional[Dict[str, str]] = None
+
+
+class MemoryProfile(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=100)
+    interests: List[str] = Field(default_factory=list, max_length=30)
+    notes: Dict[str, str] = Field(default_factory=dict, max_length=30)
 
 
 class LocalLlmTestRequest(BaseModel):
@@ -193,6 +201,18 @@ def home(req: Request):
 def health():
     return {"status": "ok"}
 
+
+@app.get("/health/ready")
+def readiness():
+    from backend import groq_handler
+    if getattr(groq_handler, "REQUIRE_SHARED_REDIS", False):
+        try:
+            groq_handler.r.ping()
+        except Exception as exc:
+            logger.warning("Shared Redis readiness check failed: %s", exc)
+            raise HTTPException(503, "Shared storage is unavailable.") from exc
+    return {"status": "ready", "memory": "redis" if getattr(groq_handler, "REDIS_AVAILABLE", False) else "local"}
+
 @app.get("/modes/list")
 def list_modes():
     return {"modes": characters.modes()}
@@ -218,6 +238,38 @@ def memory_update(payload: UpdateUserMeta, req: Request):
 
     save_persona_memory("default", mem, user_id=user_id)
     return {"status": "ok", "user_id": user_id}
+
+
+@app.get("/memory/persona/{mode}")
+def persona_memory(mode: str, req: Request):
+    persona = characters.resolve(mode)
+    user_id = get_chat_user_id(req)
+    mem = load_persona_memory(persona, user_id=user_id)
+    profile = mem.get("user") or {}
+    return {"persona": persona, "profile": {
+        "name": profile.get("name"), "interests": profile.get("interests") or [],
+        "notes": profile.get("notes") or {},
+    }, "remembered_turns": len(mem.get("conversations") or [])}
+
+
+@app.put("/memory/persona/{mode}")
+def replace_persona_memory(mode: str, payload: MemoryProfile, req: Request):
+    persona = characters.resolve(mode)
+    user_id = get_chat_user_id(req)
+    mem = load_persona_memory(persona, user_id=user_id)
+    mem["user"] = payload.model_dump()
+    save_persona_memory(persona, mem, user_id=user_id)
+    return {"status": "ok"}
+
+
+@app.delete("/memory/persona/{mode}")
+def clear_persona_memory(mode: str, req: Request):
+    persona = characters.resolve(mode)
+    user_id = get_chat_user_id(req)
+    delete_persona_memory(persona, user_id=user_id)
+    from backend.emotion.emotion_state import delete_emotion_state
+    delete_emotion_state(persona, user_id)
+    return {"status": "ok"}
 
 def _aria_options(payload: ChatRequest, mode: str) -> Dict[str, str]:
     if mode != "aria":

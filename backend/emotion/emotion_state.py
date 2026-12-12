@@ -31,6 +31,19 @@ def get_emotion_path(persona_key: str, user_id: str) -> str:
     return str(path)
 
 def load_emotion_state(persona_key: str, user_id: str) -> dict:
+    from backend import groq_handler
+    if groq_handler.REDIS_AVAILABLE and groq_handler.r:
+        key = f"emotion:{normalize_persona_key(persona_key)}:{normalize_user_id(user_id)}"
+        try:
+            raw = groq_handler.r.get(key)
+            if raw:
+                return {**create_default_state(), **json.loads(raw)}
+            state = create_default_state()
+            save_emotion_state(persona_key, user_id, state)
+            return state
+        except Exception:
+            if groq_handler.REQUIRE_SHARED_REDIS:
+                raise
     path = get_emotion_path(persona_key, user_id)
 
     if not os.path.exists(path):
@@ -59,8 +72,16 @@ def save_emotion_state(persona_key: str, user_id: str, state: dict):
     Writes to a temporary file first, then replaces the actual file.
     Prevents data loss if the system crashes mid-write.
     """
-    path = get_emotion_path(persona_key, user_id)
     state["last_updated"] = time.time()
+    from backend import groq_handler
+    if groq_handler.REDIS_AVAILABLE and groq_handler.r:
+        try:
+            groq_handler.r.set(f"emotion:{normalize_persona_key(persona_key)}:{normalize_user_id(user_id)}", json.dumps(state, ensure_ascii=False))
+            return
+        except Exception:
+            if groq_handler.REQUIRE_SHARED_REDIS:
+                raise
+    path = get_emotion_path(persona_key, user_id)
     
     # Create a temporary file in the same directory to ensure same filesystem
     fd, temp_path = tempfile.mkstemp(dir=EMOTION_MEMORY_DIR, text=True)
@@ -76,3 +97,12 @@ def save_emotion_state(persona_key: str, user_id: str, state: dict):
         if os.path.exists(temp_path):
             os.remove(temp_path)
         raise e
+
+
+def delete_emotion_state(persona_key: str, user_id: str) -> None:
+    from backend import groq_handler
+    if groq_handler.REDIS_AVAILABLE and groq_handler.r:
+        groq_handler.r.delete(f"emotion:{normalize_persona_key(persona_key)}:{normalize_user_id(user_id)}")
+    path = get_emotion_path(persona_key, user_id)
+    if os.path.exists(path):
+        os.remove(path)

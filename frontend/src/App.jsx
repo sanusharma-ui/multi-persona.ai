@@ -10,6 +10,7 @@ import ChatMessages from "./components/chat/ChatMessages";
 import ChatComposer from "./components/chat/ChatComposer";
 import SwitchConfirmation from "./components/chat/SwitchConfirmation";
 import LocalLlmSettingsModal from "./components/chat/LocalLlmSettingsModal";
+import MemorySettingsModal from "./components/chat/MemorySettingsModal";
 import MayaWellnessDrawer from "./components/maya/MayaWellnessDrawer";
 import AriaCoachDrawer from "./components/aria/AriaCoachDrawer";
 import PersonaSwitchFlash from "./components/chat/PersonaSwitchFlash";
@@ -50,6 +51,7 @@ function ChatApp({ user, onExitAnonymous }) {
   const [mayaToolsTab, setMayaToolsTab] = useState("breathe");
   const [ariaToolsOpen, setAriaToolsOpen] = useState(false);
   const [ariaToolsTab, setAriaToolsTab] = useState("level");
+  const [memoryOpen, setMemoryOpen] = useState(false);
 
   const [isDesktop, setIsDesktop] = useState(
     () => window.matchMedia?.("(min-width: 1024px)")?.matches ?? true,
@@ -129,6 +131,7 @@ function ChatApp({ user, onExitAnonymous }) {
         setThemeMode={chat.setThemeMode}
         setIsDarkMode={chat.setIsDarkMode}
         setIsSettingsOpen={chat.setIsSettingsOpen}
+        onOpenMemory={() => setMemoryOpen(true)}
         localLlmEnabled={Boolean(chat.localLlmConfig?.enabled && chat.localLlmConfig?.baseUrl)}
         user={user}
         onBeforeSignOut={chat.stopResponse}
@@ -238,6 +241,10 @@ function ChatApp({ user, onExitAnonymous }) {
           onClose={() => chat.setIsSettingsOpen(false)}
         />
       )}
+      {memoryOpen && !isAnonymousMaya && !chat.isAssistant && <MemorySettingsModal
+        backendUrl={chat.backendUrl} userId={user.id} conversationId={chat.history.active.context}
+        persona={chat.selectedPersona} onClose={() => setMemoryOpen(false)}
+      />}
       {mayaToolsOpen && (
         <MayaWellnessDrawer
           userId={user.id}

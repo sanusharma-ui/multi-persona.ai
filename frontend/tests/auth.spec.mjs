@@ -90,6 +90,32 @@ test("companions search, favorites and cloud history survive reload", async ({ p
   await page.getByRole("button", { name: "Close Shift gallery" }).click();
 });
 
+test("companion memory can be viewed, edited and forgotten in its conversation", async ({ page }) => {
+  await mockAuth(page);
+  let memory = { name: "Alice", interests: ["writing"], notes: { goal: "practice" } };
+  const calls = [];
+  await page.route("**/test-api/memory/persona/**", async (route) => {
+    const request = route.request();
+    calls.push({ method: request.method(), headers: request.headers() });
+    if (request.method() === "PUT") memory = request.postDataJSON();
+    if (request.method() === "DELETE") memory = { name: null, interests: [], notes: {} };
+    await route.fulfill({ json: request.method() === "GET" ? { persona: "default", profile: memory, remembered_turns: 2 } : { status: "ok" } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Enter Shift", exact: true }).click();
+  await login(page);
+  await page.getByRole("button", { name: "Companion memory" }).click();
+  await expect(page.getByRole("dialog", { name: "default memory" })).toBeVisible();
+  await expect(page.getByText("2 remembered turns")).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill("Alice Updated");
+  await page.getByRole("button", { name: "Save memory" }).click();
+  await expect.poll(() => memory.name).toBe("Alice Updated");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Forget memory" }).click();
+  await expect.poll(() => memory.name).toBeNull();
+  expect(calls.every((call) => call.headers.authorization?.startsWith("Bearer ") && call.headers["x-conversation-id"])).toBeTruthy();
+});
+
 test("mobile composer returns to one line after sending and clearing long prompts", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await mockAuth(page);

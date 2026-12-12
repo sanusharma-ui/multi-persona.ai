@@ -118,7 +118,8 @@ For signup, email confirmation, Google sign-in, and password recovery, complete 
 | Variable | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | Enables the optional Gemini provider |
-| `REDIS_URL` | Enables Redis-backed memory; file storage is used when Redis is unavailable |
+| `REDIS_URL` | Shared Redis for persona and emotion memory, response cache and rate limiting |
+| `SHIFTS_REQUIRE_REDIS` | Set to `true` for multi-instance deployment; startup and shared-memory operations fail when Redis is unavailable |
 | `FRONTEND_ORIGINS` | Comma-separated additional frontend origins allowed by backend CORS |
 | `VITE_API_URL` | Frontend API base URL; set this for a non-local backend |
 
