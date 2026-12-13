@@ -10,9 +10,6 @@
   .bubble.user {
     max-width: 88%;
   }
-  .input-shell {
-    padding: var(--space-2) var(--space-3) max(10px, env(safe-area-inset-bottom, 0px));
-  }
   .onboarding-card {
     margin: auto 0;
     border-radius: var(--radius-lg);
