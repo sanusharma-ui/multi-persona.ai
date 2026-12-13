@@ -583,17 +583,30 @@
   vertical-align: -0.1em;
 }
 
-/* Typing Indicator (calm opacity pulse only when streaming/pending) */
+/* Thinking Indicator (shown immediately until response starts) */
+.thinking-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.thinking-label {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
 .typing-dots {
   display: inline-flex;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
-  padding: 6px 0;
 }
 
 .typing-dots span {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--muted);
   animation: typingFade 1.2s ease-in-out infinite;
@@ -681,6 +694,46 @@
   width: 30px;
   padding: 0;
   justify-content: center;
+}
+
+/* Served Model Smart Box */
+.model-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  max-width: 100%;
+  padding: 0 9px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  transition: border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.model-badge:hover {
+  border-color: var(--line-strong);
+  color: var(--text-secondary);
+}
+
+.model-badge-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brand);
+  flex-shrink: 0;
+}
+
+.model-badge-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Council Mode */

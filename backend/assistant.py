@@ -15,6 +15,12 @@ from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
 from backend.local_llm import get_active_local_llm
+from backend.model_router import (
+    bind_served_model_stream,
+    clear_last_served_model,
+    get_last_served_model,
+    new_served_model_slot,
+)
 
 router = APIRouter(prefix="/assistant")
 MAX_INPUT = 20000
@@ -115,6 +121,7 @@ def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = Non
         raise HTTPException(429, "Message limit reached. Please try again in one minute.")
     max_tokens = None if local_cfg is not None else MAX_OUTPUT_TOKENS
     messages = _build_messages(payload, image_url)
+    clear_last_served_model()
     try:
         tool_caller = getattr(groq_handler, "call_llm_with_tools", None)
         if tool_caller is not None and not image_url:
@@ -123,7 +130,13 @@ def respond(payload: AssistantRequest, user_ip: str, image_url: str | None = Non
             reply = groq_handler.call_llm_with_fallback(messages, max_output_tokens=max_tokens)
         if not reply or not reply.strip():
             raise ValueError("Empty provider response")
-        return {"reply": reply, "mode": "assistant", "display_name": "Assistant"}
+        result = {"reply": reply, "mode": "assistant", "display_name": "Assistant"}
+        served = get_last_served_model()
+        if served:
+            result["model"] = served["model"]
+            result["provider"] = served["provider"]
+            result["route"] = served["route"]
+        return result
     except Exception as exc:
         raise HTTPException(503, "Assistant is temporarily unavailable. Please retry.") from exc
 
@@ -146,22 +159,36 @@ def stream_respond(payload: AssistantRequest, user_ip: str, image_url: str | Non
         from backend.local_llm import reset_active_local_llm, set_active_local_llm
 
         chunks: list[str] = []
+        served_slot = new_served_model_slot()
         token = set_active_local_llm(local_cfg)
         try:
+            yield ": thinking\n\n"
             tool_streamer = getattr(groq_handler, "stream_llm_with_tools", None)
             if tool_streamer is not None and not image_url:
-                for event in tool_streamer(messages, max_output_tokens=max_tokens):
+                for event in bind_served_model_stream(
+                    tool_streamer(messages, max_output_tokens=max_tokens),
+                    served_slot,
+                ):
                     if event.get("type") == "delta" and event.get("text"):
                         chunks.append(event["text"])
                     yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             else:
-                for delta in groq_handler.stream_llm_with_fallback(messages, max_output_tokens=max_tokens):
+                for delta in bind_served_model_stream(
+                    groq_handler.stream_llm_with_fallback(messages, max_output_tokens=max_tokens),
+                    served_slot,
+                ):
                     chunks.append(delta)
                     yield f"data: {json.dumps({'type': 'delta', 'text': delta}, ensure_ascii=False)}\n\n"
             reply = "".join(chunks).strip()
             if not reply:
                 raise ValueError("Empty provider response")
-            yield f"data: {json.dumps({'type': 'done', 'reply': reply, 'mode': 'assistant', 'display_name': 'Assistant'}, ensure_ascii=False)}\n\n"
+            done_event = {"type": "done", "reply": reply, "mode": "assistant", "display_name": "Assistant"}
+            served = served_slot["value"]
+            if served:
+                done_event["model"] = served["model"]
+                done_event["provider"] = served["provider"]
+                done_event["route"] = served["route"]
+            yield f"data: {json.dumps(done_event, ensure_ascii=False)}\n\n"
         except Exception:
             yield f"data: {json.dumps({'type': 'error', 'detail': 'Assistant is temporarily unavailable. Please retry.'}, ensure_ascii=False)}\n\n"
         finally:

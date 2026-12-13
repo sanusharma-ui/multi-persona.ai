@@ -12,7 +12,7 @@ from urllib.error import URLError, HTTPError
 logger = logging.getLogger(__name__)
 
 MAX_FETCH_BYTES = int(os.getenv("KNOWLEDGE_MAX_FETCH_BYTES", str(300 * 1024)))
-REQUEST_TIMEOUT = int(os.getenv("KNOWLEDGE_TIMEOUT_SECONDS", "8"))
+REQUEST_TIMEOUT = float(os.getenv("KNOWLEDGE_TIMEOUT_SECONDS", "2.5"))
 DEFAULT_LIMIT = int(os.getenv("KNOWLEDGE_RESULT_LIMIT", "3"))
 MIN_CONTEXT_CHARS = int(os.getenv("KNOWLEDGE_MIN_CONTEXT_CHARS", "80"))
 

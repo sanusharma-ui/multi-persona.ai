@@ -47,7 +47,7 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
     const council = members.length > 1 || history.messages.find((m) => m.id === retryId)?.council;
     const replies = members.map((persona) => ({
       id: retryId || newId(), role: "assistant", persona, council, pending: true,
-      content: "Thinking…", timestamp, request: { text, preview, members: [persona] },
+      content: "Thinking...", timestamp, request: { text, preview, members: [persona] },
     }));
     history.setMessages((prev) => retryId
       ? prev.map((m) => m.id === retryId ? replies[0] : m)
@@ -121,6 +121,7 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
           const contentType = response.headers.get("content-type") || "";
           let finalContent = "";
           let crisisMeta = { crisis: false, helplines: [] };
+          let modelMeta = {};
           const isCalmMaya = reply.persona === "maya";
 
           if (contentType.includes("text/event-stream")) {
@@ -139,7 +140,7 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
                   ? { ...m, content: label } : m), { persist: false });
               },
               onDelta: (_delta, accumulated) => {
-                if (activeRequest.current !== controller || isCalmMaya) return;
+                if (activeRequest.current !== controller) return;
                 history.setMessages((prev) => prev.map((m) => m.id === reply.id
                   ? { ...m, pending: false, isTyping: true, failed: false, content: accumulated } : m), { persist: false });
               },
@@ -150,19 +151,16 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
                     helplines: Array.isArray(event.helplines) ? event.helplines : [],
                   };
                 }
+                if (event?.model) {
+                  modelMeta = {
+                    model: String(event.model),
+                    provider: event.provider ? String(event.provider) : "",
+                    route: event.route ? String(event.route) : "",
+                  };
+                }
               },
             });
             clearTimeout(timer);
-            if (isCalmMaya && finalContent) {
-              // Brief thoughtful pause + calm typing cadence for Maya
-              await new Promise((resolve) => setTimeout(resolve, 420));
-              if (activeRequest.current !== controller || memberController.signal.aborted) return;
-              await revealResponse(finalContent, memberController.signal, (content) => {
-                if (activeRequest.current !== controller) return;
-                history.setMessages((prev) => prev.map((m) => m.id === reply.id
-                  ? { ...m, pending: false, isTyping: true, failed: false, content } : m), { persist: false });
-              }, { wordDelayMs: 42, spaceDelayMs: 12 });
-            }
           } else {
             const data = await response.json().catch(() => ({}));
             clearTimeout(timer);
@@ -172,6 +170,13 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
               crisisMeta = {
                 crisis: true,
                 helplines: Array.isArray(data.helplines) ? data.helplines : [],
+              };
+            }
+            if (data.model) {
+              modelMeta = {
+                model: String(data.model),
+                provider: data.provider ? String(data.provider) : "",
+                route: data.route ? String(data.route) : "",
               };
             }
             if (!isAssistant) {
@@ -194,6 +199,7 @@ export default function useChatRequests({ history, backendUrl, userId, isAnonymo
                 content: finalContent,
                 crisis: crisisMeta.crisis,
                 helplines: crisisMeta.helplines,
+                ...(modelMeta.model ? modelMeta : {}),
               }
             : m));
         } catch (error) {

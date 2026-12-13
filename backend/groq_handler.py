@@ -23,6 +23,23 @@ from backend.character_service import characters, LoreResult
 from backend.identity import normalize_user_id
 from backend.knowledge_fetcher import fetch_knowledge_context, should_fetch_knowledge
 from backend.local_llm import call_local_llm, get_active_local_llm, stream_local_llm
+from backend.model_router import (
+    GROQ_CHAT_MODELS,
+    MODELS,
+    ROUTE_PRIORITY,
+    RouteDecision,
+    bind_served_model_stream,
+    classify_error,
+    classify_query,
+    clear_last_served_model,
+    cooldowns,
+    get_last_served_model,
+    new_served_model_slot,
+    record_served_model,
+    route_complete,
+    route_stream,
+)
+cooldowns.clear()
 from backend.tools import TOOL_DEFINITIONS, execute_tool
 from .safety_engine import (
     detect_mood,
@@ -89,7 +106,7 @@ else:
 if not GROQ_API_KEY:
     raise ValueError("GROQ_API_KEY not found! Please check your .env file.")
 
-groq_client = Groq(api_key=GROQ_API_KEY)
+groq_client = Groq(api_key=GROQ_API_KEY, max_retries=0, timeout=20.0)
 logger.info("Groq client initialized.")
 logger.info("Groq image fallback model: %s", GROQ_IMAGE_FALLBACK_MODEL)
 emotion_engine = EmotionEngine(use_llm_extractor=False, llm_client=groq_client)
@@ -137,13 +154,9 @@ CALLS_PER_MINUTE = 25
 PERIOD = 60
 
 # --------------------
-# Groq text model priority
+# Groq text model priority (sourced from centralized model_router config)
 # --------------------
-MODEL_PRIORITY = [
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
-    "qwen/qwen3.8-27b",
-]
+MODEL_PRIORITY = list(GROQ_CHAT_MODELS)
 
 # --------------------
 # Knowledge retrieval config
@@ -731,16 +744,8 @@ def safe_gemini_image_call(
 
 
 # --------------------
-# Groq calls
+# Groq calls (fail-fast: model_router handles cross-model fallback)
 # --------------------
-@retry(
-    stop=stop_after_attempt(3),
-    wait=wait_chain(
-        wait_fixed(1),
-        wait_exponential(multiplier=1, min=2, max=6),
-    ),
-    retry=retry_if_exception_type(Exception),
-)
 def safe_groq_call(
     client: Groq,
     messages: List[Dict[str, Any]],
@@ -766,14 +771,6 @@ def safe_groq_call(
     raise ValueError("Received empty response from Groq model.")
 
 
-@retry(
-    stop=stop_after_attempt(2),
-    wait=wait_chain(
-        wait_fixed(1),
-        wait_exponential(multiplier=1, min=2, max=5),
-    ),
-    retry=retry_if_exception_type(Exception),
-)
 def safe_groq_image_call(
     client: Groq,
     messages: List[Dict[str, Any]],
@@ -799,7 +796,12 @@ def safe_groq_image_call(
 # --------------------
 # LLM router
 # --------------------
-def call_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: Optional[int] = 3500) -> str:
+def call_llm_with_fallback(
+    messages: List[Dict[str, Any]],
+    max_output_tokens: Optional[int] = 3500,
+    route_decision: Optional[RouteDecision] = None,
+    skip_targets: Optional[List[Tuple[str, str]]] = None,
+) -> str:
     local_cfg = get_active_local_llm()
     if local_cfg is not None:
         logger.info("Routing request to Local LLM: %s", local_cfg.base_url)
@@ -807,60 +809,35 @@ def call_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: Op
         msg = call_local_llm(local_cfg, messages, max_output_tokens=local_limit)
         content = msg.get("content") if isinstance(msg, dict) else getattr(msg, "content", None)
         if content and str(content).strip():
+            record_served_model("local", local_cfg.model or "local-llm", "local")
             return str(content).strip()
         raise ValueError("Received empty response from Local LLM.")
 
-    # Preserve the existing persona provider contract unless explicitly overridden.
-    options = {"max_output_tokens": max_output_tokens} if max_output_tokens != 3500 else {}
-    is_image_request = has_image_message(messages)
+    effective_max = 3500 if max_output_tokens is None else max_output_tokens
 
-    if is_image_request:
-        try:
-            logger.info("Image request detected. Trying Gemini image model: %s", GEMINI_IMAGE_MODEL)
-            return safe_gemini_image_call(messages, GEMINI_IMAGE_MODEL, **options)
+    def _call_groq(msgs: List[Dict[str, Any]], model: str, max_tok: int, is_vision: bool) -> str:
+        opts = {"max_output_tokens": max_tok} if max_tok != 3500 else {}
+        if is_vision:
+            return safe_groq_image_call(groq_client, msgs, model, **opts)
+        return safe_groq_call(groq_client, msgs, model, **opts)
 
-        except Exception as gemini_image_error:
-            error_text = str(gemini_image_error).lower()
+    def _call_gemini(msgs: List[Dict[str, Any]], model: str, max_tok: int, is_vision: bool) -> str:
+        opts = {"max_output_tokens": max_tok} if max_tok != 3500 else {}
+        if is_vision:
+            return safe_gemini_image_call(msgs, model, **opts)
+        return safe_gemini_call(msgs, model, **opts)
 
-            logger.warning(
-                "Gemini image call failed. Falling back to Groq image model. Error: %s",
-                gemini_image_error,
-            )
-
-            if "429" in error_text or "quota" in error_text or "rate" in error_text:
-                logger.warning("Gemini image quota/rate-limit likely hit.")
-            elif "404" in error_text or "not found" in error_text:
-                logger.warning("Gemini image model may be invalid.")
-            else:
-                logger.warning("Gemini image failed due to API/client/model issue.")
-
-        try:
-            logger.info("Trying Groq image fallback model: %s", GROQ_IMAGE_FALLBACK_MODEL)
-            return safe_groq_image_call(groq_client, messages, GROQ_IMAGE_FALLBACK_MODEL, **options)
-
-        except Exception as groq_image_error:
-            logger.error("Groq image fallback failed: %s", groq_image_error)
-
-        raise RuntimeError("All image providers failed.")
-
-    for model in MODEL_PRIORITY:
-        try:
-            logger.info("Text request. Trying Groq model: %s", model)
-            return safe_groq_call(groq_client, messages, model, **options)
-
-        except Exception as groq_error:
-            logger.error("Groq text model failed: %s | Error: %s", model, groq_error)
-
-            continue
-
-    try:
-        logger.warning("All Groq text models failed. Falling back to Gemini text model: %s", GEMINI_TEXT_MODEL)
-        return safe_gemini_call(messages, GEMINI_TEXT_MODEL, **options)
-
-    except Exception as gemini_text_error:
-        logger.error("Gemini text fallback failed: %s", gemini_text_error)
-
-    raise RuntimeError("All text providers failed.")
+    reply, _meta = route_complete(
+        messages,
+        groq_client=groq_client,
+        call_groq=_call_groq,
+        call_gemini=_call_gemini,
+        max_output_tokens=effective_max,
+        decision=route_decision,
+        groq_models=MODEL_PRIORITY,
+        skip_targets=skip_targets,
+    )
+    return reply
 
 
 # --------------------
@@ -972,7 +949,12 @@ def _try_stream_provider(stream_fn) -> Iterator[str]:
         raise ValueError("Received empty stream from provider.")
 
 
-def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: Optional[int] = 3500) -> Iterator[str]:
+def stream_llm_with_fallback(
+    messages: List[Dict[str, Any]],
+    max_output_tokens: Optional[int] = 3500,
+    route_decision: Optional[RouteDecision] = None,
+    skip_targets: Optional[List[Tuple[str, str]]] = None,
+) -> Iterator[str]:
     """Stream tokens from the first available provider, falling back before any token is emitted."""
     local_cfg = get_active_local_llm()
     if local_cfg is not None:
@@ -986,55 +968,33 @@ def stream_llm_with_fallback(messages: List[Dict[str, Any]], max_output_tokens: 
                 yield text
         if not emitted:
             raise ValueError("Received empty stream from Local LLM.")
+        record_served_model("local", local_cfg.model or "local-llm", "local")
         return
 
-    options = {"max_output_tokens": max_output_tokens} if max_output_tokens != 3500 else {}
-    is_image_request = has_image_message(messages)
+    effective_max = 3500 if max_output_tokens is None else max_output_tokens
 
-    if is_image_request:
-        providers = [
-            ("Gemini image", lambda: stream_gemini_image_call(messages, GEMINI_IMAGE_MODEL, **options)),
-            ("Groq image", lambda: stream_groq_image_call(groq_client, messages, GROQ_IMAGE_FALLBACK_MODEL, **options)),
-        ]
-        for label, fn in providers:
-            emitted = False
-            try:
-                for delta in _try_stream_provider(fn):
-                    emitted = True
-                    yield delta
-                return
-            except Exception as err:
-                if emitted:
-                    raise
-                logger.warning("%s stream failed before output: %s", label, err)
-        raise RuntimeError("All image providers failed.")
+    def _stream_groq(msgs: List[Dict[str, Any]], model: str, max_tok: int, is_vision: bool) -> Iterator[str]:
+        opts = {"max_output_tokens": max_tok} if max_tok != 3500 else {}
+        if is_vision:
+            return stream_groq_image_call(groq_client, msgs, model, **opts)
+        return stream_groq_call(groq_client, msgs, model, **opts)
 
-    for model in MODEL_PRIORITY:
-        emitted = False
-        try:
-            logger.info("Streaming text request. Trying Groq model: %s", model)
-            for delta in _try_stream_provider(lambda m=model: stream_groq_call(groq_client, messages, m, **options)):
-                emitted = True
-                yield delta
-            return
-        except Exception as groq_error:
-            if emitted:
-                raise
-            logger.error("Groq text stream failed: %s | Error: %s", model, groq_error)
+    def _stream_gemini(msgs: List[Dict[str, Any]], model: str, max_tok: int, is_vision: bool) -> Iterator[str]:
+        opts = {"max_output_tokens": max_tok} if max_tok != 3500 else {}
+        if is_vision:
+            return stream_gemini_image_call(msgs, model, **opts)
+        return stream_gemini_call(msgs, model, **opts)
 
-    emitted = False
-    try:
-        logger.warning("All Groq text streams failed. Falling back to Gemini text model: %s", GEMINI_TEXT_MODEL)
-        for delta in _try_stream_provider(lambda: stream_gemini_call(messages, GEMINI_TEXT_MODEL, **options)):
-            emitted = True
-            yield delta
-        return
-    except Exception as gemini_text_error:
-        if emitted:
-            raise
-        logger.error("Gemini text stream fallback failed: %s", gemini_text_error)
-
-    raise RuntimeError("All text providers failed.")
+    yield from route_stream(
+        messages,
+        groq_client=groq_client,
+        stream_groq=_stream_groq,
+        stream_gemini=_stream_gemini,
+        max_output_tokens=effective_max,
+        decision=route_decision,
+        groq_models=MODEL_PRIORITY,
+        skip_targets=skip_targets,
+    )
 
 
 # --------------------
@@ -1066,16 +1026,20 @@ def call_llm_with_tools(
                 continue
             content = msg.get("content")
             if content and str(content).strip():
+                record_served_model("local", local_cfg.model or "local-llm", "local")
                 return str(content).strip()
             break
         raise ValueError("Received empty response from Local LLM.")
 
-    if has_image_message(messages):
-        return call_llm_with_fallback(messages, max_output_tokens=max_output_tokens)
+    decision = classify_query(messages, groq_client=groq_client)
+    if decision.route in {"vision", "coding"}:
+        return call_llm_with_fallback(messages, max_output_tokens=max_output_tokens, route_decision=decision)
 
     working = list(messages)
+    failed_groq: List[Tuple[str, str]] = []
     for _ in range(max_rounds):
         response_msg = None
+        used_model = None
         for model in MODEL_PRIORITY:
             try:
                 completion = groq_client.chat.completions.create(
@@ -1088,9 +1052,17 @@ def call_llm_with_tools(
                     top_p=0.9,
                 )
                 response_msg = completion.choices[0].message
+                used_model = model
                 break
             except Exception as err:
-                logger.warning("Groq tool call failed on %s: %s", model, err)
+                failed_groq.append(("groq", model))
+                logger.warning(
+                    "Route fallback (tools): route=%s provider=groq model=%s reason=%s error=%s",
+                    decision.route,
+                    model,
+                    classify_error(err),
+                    err,
+                )
                 continue
 
         if response_msg is None:
@@ -1117,10 +1089,17 @@ def call_llm_with_tools(
 
         content = getattr(response_msg, "content", None)
         if content and content.strip():
+            record_served_model("groq", used_model, decision.route)
+            logger.info("Route served (tools): route=%s provider=groq model=%s", decision.route, used_model)
             return content.strip()
         break
 
-    return call_llm_with_fallback(working, max_output_tokens=max_output_tokens)
+    return call_llm_with_fallback(
+        working,
+        max_output_tokens=max_output_tokens,
+        route_decision=decision,
+        skip_targets=failed_groq,
+    )
 
 
 def stream_llm_with_tools(
@@ -1171,20 +1150,24 @@ def stream_llm_with_tools(
                     working.append({"role": "tool", "tool_call_id": tc_id, "content": result})
                 continue
             if emitted_text:
+                record_served_model("local", local_cfg.model or "local-llm", "local")
                 return
             break
         raise ValueError("Received empty stream from Local LLM.")
 
-    if has_image_message(messages):
-        for delta in stream_llm_with_fallback(messages, max_output_tokens=max_output_tokens):
+    decision = classify_query(messages, groq_client=groq_client)
+    if decision.route in {"vision", "coding"}:
+        for delta in stream_llm_with_fallback(messages, max_output_tokens=max_output_tokens, route_decision=decision):
             yield {"type": "delta", "text": delta}
         return
 
     working = list(messages)
+    failed_groq: List[Tuple[str, str]] = []
     for _ in range(max_rounds):
         emitted_text = False
         tool_calls_acc: Dict[int, Dict[str, str]] = {}
         stream_succeeded = False
+        used_model = None
 
         for model in MODEL_PRIORITY:
             emitted_text = False
@@ -1225,11 +1208,19 @@ def stream_llm_with_tools(
                                 entry["arguments"] += fn.arguments
                 if emitted_text or tool_calls_acc:
                     stream_succeeded = True
+                    used_model = model
                     break
             except Exception as err:
                 if emitted_text:
                     raise
-                logger.warning("Groq streaming tool call failed on %s: %s", model, err)
+                failed_groq.append(("groq", model))
+                logger.warning(
+                    "Route stream fallback (tools): route=%s provider=groq model=%s reason=%s error=%s",
+                    decision.route,
+                    model,
+                    classify_error(err),
+                    err,
+                )
                 continue
 
         if not stream_succeeded:
@@ -1257,9 +1248,16 @@ def stream_llm_with_tools(
             continue
 
         if emitted_text:
+            record_served_model("groq", used_model, decision.route)
+            logger.info("Route stream served (tools): route=%s provider=groq model=%s", decision.route, used_model)
             return
 
-    for delta in stream_llm_with_fallback(working, max_output_tokens=max_output_tokens):
+    for delta in stream_llm_with_fallback(
+        working,
+        max_output_tokens=max_output_tokens,
+        route_decision=decision,
+        skip_targets=failed_groq,
+    ):
         yield {"type": "delta", "text": delta}
 
 # --------------------
@@ -1477,6 +1475,7 @@ def generate_response_impl(
     aria_level: Optional[str] = None,
     aria_mode: Optional[str] = None,
 ) -> str:
+    clear_last_served_model()
     try:
         kind, payload = _prepare_generation(
             user_message=user_message,
@@ -1544,15 +1543,16 @@ def generate_response_stream(
             return
 
         chunks: List[str] = []
+        served_slot = new_served_model_slot()
         try:
             max_out = None if get_active_local_llm() is not None else (8192 if payload["persona_key"] == "neo" else 3500)
             kwargs = {"max_output_tokens": max_out} if max_out != 3500 else {}
             if payload["has_image"] or payload["persona_key"] == "neo" or stream_llm_with_fallback is not _DEFAULT_STREAM_LLM_WITH_FALLBACK:
-                for delta in stream_llm_with_fallback(payload["messages"], **kwargs):
+                for delta in bind_served_model_stream(stream_llm_with_fallback(payload["messages"], **kwargs), served_slot):
                     chunks.append(delta)
                     yield {"type": "delta", "text": delta}
             else:
-                for event in stream_llm_with_tools(payload["messages"], **kwargs):
+                for event in bind_served_model_stream(stream_llm_with_tools(payload["messages"], **kwargs), served_slot):
                     if event.get("type") == "delta" and event.get("text"):
                         chunks.append(event["text"])
                     yield event
@@ -1574,7 +1574,13 @@ def generate_response_stream(
             return
 
         reply = _finalize_generation(raw_response, payload)
-        yield {"type": "done", "reply": reply}
+        done_event: Dict[str, Any] = {"type": "done", "reply": reply}
+        served = served_slot["value"]
+        if served:
+            done_event["model"] = served["model"]
+            done_event["provider"] = served["provider"]
+            done_event["route"] = served["route"]
+        yield done_event
 
     except Exception as e:
         logger.error("Unexpected error in streaming response generation: %s", e)
@@ -1708,6 +1714,7 @@ def generate_maya_anonymous_response(
     language: str = "en",
     user_ip: str = "anonymous",
 ) -> Dict[str, Any]:
+    clear_last_served_model()
     kind, payload = _prepare_maya_anonymous(user_message, history, language, user_ip)
     if kind in {"direct", "crisis"}:
         return {
@@ -1724,7 +1731,7 @@ def generate_maya_anonymous_response(
         logger.error("Maya anonymous LLM call failed: %s", exc)
         raw = "Main yahin hoon, par abhi connection thoda busy hai. Ek gehri saans lein aur kuch seconds mein phir try karein. 🤍"
     reply = _finalize_maya_anonymous(raw, payload["mood"])
-    return {
+    result: Dict[str, Any] = {
         "reply": reply,
         "mode": "maya",
         "display_name": characters.persona("maya")["name"],
@@ -1732,6 +1739,12 @@ def generate_maya_anonymous_response(
         "crisis": False,
         "helplines": [],
     }
+    served = get_last_served_model()
+    if served:
+        result["model"] = served["model"]
+        result["provider"] = served["provider"]
+        result["route"] = served["route"]
+    return result
 
 
 def generate_maya_anonymous_stream(
@@ -1757,8 +1770,9 @@ def generate_maya_anonymous_stream(
         return
 
     chunks: List[str] = []
+    served_slot = new_served_model_slot()
     try:
-        for delta in stream_llm_with_fallback(payload["messages"]):
+        for delta in bind_served_model_stream(stream_llm_with_fallback(payload["messages"]), served_slot):
             chunks.append(delta)
             yield {"type": "delta", "text": delta}
     except Exception as exc:
@@ -1779,7 +1793,7 @@ def generate_maya_anonymous_stream(
         return
 
     reply = _finalize_maya_anonymous(raw, payload["mood"])
-    yield {
+    done_event: Dict[str, Any] = {
         "type": "done",
         "reply": reply,
         "mode": "maya",
@@ -1788,3 +1802,9 @@ def generate_maya_anonymous_stream(
         "crisis": False,
         "helplines": [],
     }
+    served = served_slot["value"]
+    if served:
+        done_event["model"] = served["model"]
+        done_event["provider"] = served["provider"]
+        done_event["route"] = served["route"]
+    yield done_event

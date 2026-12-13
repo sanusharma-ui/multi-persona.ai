@@ -313,12 +313,19 @@ def chat(payload: ChatRequest, mode: str = "default", reset: bool = False, req: 
             **_aria_options(payload, mode),
         )
 
-        return {
+        from backend.model_router import get_last_served_model
+        response_data = {
             "reply": reply,
             "mode": mode,
             "display_name": characters.persona(mode)["name"],
             "user_id": user_id
         }
+        served = get_last_served_model()
+        if served:
+            response_data["model"] = served["model"]
+            response_data["provider"] = served["provider"]
+            response_data["route"] = served["route"]
+        return response_data
 
     except Exception as e:
         traceback.print_exc()
@@ -367,22 +374,31 @@ async def chat_image(
             f.write(content)
         user_ip = get_user_ip(req)
 
-        reply = await run_in_threadpool(
-            generate_response,
-            user_message=user_text,
-            persona_key=mode,
-            language=language,
-            image_path=str(file_path),
-            user_ip=user_ip,
-            user_id=user_id,
-        )
+        def _run_image_generation():
+            from backend.model_router import get_last_served_model
+            reply_text = generate_response(
+                user_message=user_text,
+                persona_key=mode,
+                language=language,
+                image_path=str(file_path),
+                user_ip=user_ip,
+                user_id=user_id,
+            )
+            return reply_text, get_last_served_model()
 
-        return {
+        reply, served = await run_in_threadpool(_run_image_generation)
+
+        response_data = {
             "reply": reply,
             "mode": mode,
             "display_name": characters.persona(mode)["name"],
             "user_id": user_id
         }
+        if served:
+            response_data["model"] = served["model"]
+            response_data["provider"] = served["provider"]
+            response_data["route"] = served["route"]
+        return response_data
 
     except Exception as e:
         traceback.print_exc()
@@ -432,6 +448,7 @@ def chat_stream(payload: ChatRequest, mode: str = "default", reset: bool = False
 
         token = set_active_local_llm(local_cfg)
         try:
+            yield ": thinking\n\n"
             for event in generate_response_stream(
                 user_message=payload.message,
                 persona_key=mode,
@@ -499,6 +516,7 @@ async def chat_image_stream(
 
         token = set_active_local_llm(local_cfg)
         try:
+            yield ": thinking\n\n"
             for event in generate_response_stream(
                 user_message=user_text,
                 persona_key=mode,
