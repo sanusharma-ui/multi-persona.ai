@@ -5,7 +5,7 @@ import {
   PERSONA_BLURBS,
   SUGGESTION_CHIPS,
 } from "../../data/shifts";
-import { ShiftAvatar } from "../common/BrandMarks";
+import { ShiftAvatar, IconChevronRight } from "../common/BrandMarks";
 
 // Concise, warm suggestion items: title + one short line (no icons/arrows)
 const CURATED_SUGGESTIONS = {
@@ -320,10 +320,11 @@ export default function EmptyHeroState({
           <div className="quick-shifts-header">
             <span className="quick-shifts-label">Switch Shift</span>
             <button type="button" className="meet-shifts-link" onClick={onExplore}>
-              Browse all ({FEATURED_SHIFTS.length})
+              <span>Browse all ({FEATURED_SHIFTS.length})</span>
+              <IconChevronRight size={14} />
             </button>
           </div>
-          <div className="quick-shifts-row">
+          <div className="quick-shifts-row" role="region" aria-label="Switch Shift">
             {FEATURED_SHIFTS.map((shift) => {
               const isCurrent = shift.key === selectedPersona;
               return (
@@ -335,13 +336,15 @@ export default function EmptyHeroState({
                   aria-pressed={isCurrent}
                   title={`${shift.name} — ${shift.role}`}
                 >
-                  {isCurrent && <span className="quick-shift-dot" aria-hidden="true" />}
-                  {!isCurrent && shift.key !== "default" && (
-                    <span className="quick-shift-avatar" aria-hidden="true">
-                      {personaAvatars[shift.key]}
-                    </span>
-                  )}
+                  <span className="quick-shift-avatar" aria-hidden="true">
+                    <ShiftAvatar
+                      personaKey={shift.key}
+                      fallbackEmoji={personaAvatars[shift.key]}
+                      size="sm"
+                    />
+                  </span>
                   <span className="quick-shift-name">{shift.name}</span>
+                  {isCurrent && <span className="quick-shift-dot" aria-hidden="true" />}
                 </button>
               );
             })}

@@ -13,13 +13,6 @@
   .input-shell {
     padding: var(--space-2) var(--space-3) max(10px, env(safe-area-inset-bottom, 0px));
   }
-  .shift-gallery-backdrop {
-    padding: var(--space-3);
-  }
-  .shift-gallery {
-    padding: var(--space-5) var(--space-4);
-    border-radius: var(--radius-lg);
-  }
   .onboarding-card {
     margin: auto 0;
     border-radius: var(--radius-lg);
@@ -39,13 +32,6 @@
   }
   .message-row {
     gap: var(--space-2);
-  }
-  .shift-grid {
-    grid-template-columns: 1fr;
-  }
-  .shift-card {
-    min-height: 76px;
-    padding: 12px;
   }
 }
 
